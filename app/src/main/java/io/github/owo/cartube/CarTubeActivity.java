@@ -63,9 +63,12 @@ public class CarTubeActivity extends CarActivity {
     private boolean pageRequested;     // 是否已經載入過首頁（第一次允許播放才載入）
     private boolean desktopUa;
 
-    // ---- 車輛連線（只會在主執行緒讀寫，感測器事件先 post 回主執行緒）----
+    // ---- 車輛連線（狀態只在主執行緒讀寫，感測器事件以 carSession 過濾後 post 回主執行緒）----
+    private boolean started;
+    private volatile int carSession;
     private Car car;
     private volatile CarSensorManager sensorManager;
+    private CarSensorManager.OnSensorChangedListener sensorListener;
     private Boolean videoRestricted;       // null = 沒有資料
     private Boolean parkingBrakeEngaged;   // null = 沒有資料
     private boolean noSensors;             // 已連線，但車機兩種感測器都不支援
@@ -102,11 +105,18 @@ public class CarTubeActivity extends CarActivity {
     @Override
     public void onStart() {
         super.onStart();
+        started = true;
         connectCar();
     }
 
     @Override
     public void onStop() {
+        started = false;
+        carSession++;
+        uiHandler.removeCallbacksAndMessages(null);
+        if (bar != null) {
+            bar.setVisibility(View.GONE);
+        }
         disconnectCar();
         videoRestricted = null;          // 下次回來要重新取得狀態，不沿用舊值
         parkingBrakeEngaged = null;
@@ -117,6 +127,8 @@ public class CarTubeActivity extends CarActivity {
 
     @Override
     public void onDestroy() {
+        started = false;
+        carSession++;
         uiHandler.removeCallbacksAndMessages(null);
         disconnectCar();
         exitFullscreen();
@@ -130,7 +142,9 @@ public class CarTubeActivity extends CarActivity {
 
     @Override
     public void onBackPressed() {
-        if (customView != null) {
+        if (gate != null && gate.getVisibility() == View.VISIBLE) {
+            super.onBackPressed();
+        } else if (customView != null) {
             exitFullscreen();
         } else if (webView != null && webView.canGoBack()) {
             webView.goBack();
@@ -421,19 +435,56 @@ public class CarTubeActivity extends CarActivity {
         if (car != null) {
             return;
         }
-        car = Car.createCar(this, carConnectionCallback);
+        final int session = ++carSession;
+        final CarSensorManager.OnSensorChangedListener listener =
+                new CarSensorManager.OnSensorChangedListener() {
+                    @Override
+                    public void onSensorChanged(CarSensorManager manager, CarSensorEvent event) {
+                        handleSensorEvent(event, session);
+                    }
+                };
+        sensorListener = listener;
+        car = Car.createCar(this, new CarConnectionCallback() {
+            @Override
+            public void onConnected(Car connectedCar) {
+                if (session != carSession) {
+                    return;
+                }
+                try {
+                    CarSensorManager manager = (CarSensorManager) connectedCar.getCarManager(Car.SENSOR_SERVICE);
+                    if (session != carSession) {
+                        return;
+                    }
+                    sensorManager = manager;
+                    boolean drivingStatus = register(manager, CarSensorManager.SENSOR_TYPE_DRIVING_STATUS, listener, session);
+                    boolean parkingBrake = register(manager, CarSensorManager.SENSOR_TYPE_PARKING_BRAKE, listener, session);
+                    if (!drivingStatus && !parkingBrake) {
+                        postNoSensors(session);
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "sensor setup failed: " + e);
+                    postState(null, null, session);
+                }
+            }
+
+            @Override
+            public void onDisconnected(Car disconnectedCar) {
+                postState(null, null, session);   // 連線中斷 → 沒有資料 → 遮罩
+            }
+        });
         car.connect();
     }
 
     private void disconnectCar() {
         try {
-            if (sensorManager != null) {
+            if (sensorManager != null && sensorListener != null) {
                 sensorManager.removeListener(sensorListener);
             }
         } catch (Exception e) {
             Log.w(TAG, "removeListener failed: " + e);
         }
         sensorManager = null;
+        sensorListener = null;
         try {
             if (car != null && (car.isConnected() || car.isConnecting())) {
                 car.disconnect();
@@ -444,64 +495,44 @@ public class CarTubeActivity extends CarActivity {
         car = null;
     }
 
-    private final CarConnectionCallback carConnectionCallback = new CarConnectionCallback() {
-        @Override
-        public void onConnected(Car connectedCar) {
-            try {
-                CarSensorManager manager = (CarSensorManager) connectedCar.getCarManager(Car.SENSOR_SERVICE);
-                sensorManager = manager;
-                boolean drivingStatus = register(manager, CarSensorManager.SENSOR_TYPE_DRIVING_STATUS);
-                boolean parkingBrake = register(manager, CarSensorManager.SENSOR_TYPE_PARKING_BRAKE);
-                if (!drivingStatus && !parkingBrake) {
-                    postNoSensors();
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "sensor setup failed: " + e);
-                postState(null, null);
-            }
-        }
-
-        @Override
-        public void onDisconnected(Car disconnectedCar) {
-            postState(null, null);   // 連線中斷 → 沒有資料 → 遮罩
-        }
-    };
-
     /** 訂閱單一感測器並立刻讀取最新值；車子不支援的感測器略過。回傳 true = 有訂閱成功。 */
-    private boolean register(CarSensorManager manager, int sensorType) throws Exception {
+    private boolean register(CarSensorManager manager, int sensorType,
+                             CarSensorManager.OnSensorChangedListener listener, int session) throws Exception {
+        if (session != carSession) {
+            return false;
+        }
         if (!manager.isSensorSupported(sensorType)) {
             Log.i(TAG, "sensor " + sensorType + " not supported by this head unit");
             return false;
         }
-        manager.addListener(sensorListener, sensorType, CarSensorManager.SENSOR_RATE_NORMAL);
+        manager.addListener(listener, sensorType, CarSensorManager.SENSOR_RATE_NORMAL);
+        if (session != carSession) {
+            manager.removeListener(listener);
+            return false;
+        }
         CarSensorEvent latest = manager.getLatestSensorEvent(sensorType);
         if (latest != null) {
-            handleSensorEvent(latest);
+            handleSensorEvent(latest, session);
         }
         return true;
     }
 
     /** 兩種感測器都不支援：維持遮罩，並在遮罩上說明原因（不是當機）。 */
-    private void postNoSensors() {
+    private void postNoSensors(final int session) {
         uiHandler.post(new Runnable() {
             @Override
             public void run() {
+                if (!started || session != carSession) {
+                    return;
+                }
                 noSensors = true;
                 evaluate();
             }
         });
     }
 
-    private final CarSensorManager.OnSensorChangedListener sensorListener =
-            new CarSensorManager.OnSensorChangedListener() {
-                @Override
-                public void onSensorChanged(CarSensorManager manager, CarSensorEvent event) {
-                    handleSensorEvent(event);
-                }
-            };
-
-    private void handleSensorEvent(final CarSensorEvent event) {
-        if (event == null) {
+    private void handleSensorEvent(final CarSensorEvent event, final int session) {
+        if (event == null || session != carSession) {
             return;
         }
         Boolean restricted = null;
@@ -525,6 +556,9 @@ public class CarTubeActivity extends CarActivity {
         uiHandler.post(new Runnable() {
             @Override
             public void run() {
+                if (!started || session != carSession) {
+                    return;
+                }
                 if (newRestricted != null) {
                     videoRestricted = newRestricted;
                 }
@@ -537,10 +571,13 @@ public class CarTubeActivity extends CarActivity {
     }
 
     /** 直接覆寫兩個狀態（用於連線中斷或設定失敗）。 */
-    private void postState(final Boolean restricted, final Boolean brake) {
+    private void postState(final Boolean restricted, final Boolean brake, final int session) {
         uiHandler.post(new Runnable() {
             @Override
             public void run() {
+                if (!started || session != carSession) {
+                    return;
+                }
                 videoRestricted = restricted;
                 parkingBrakeEngaged = brake;
                 evaluate();
@@ -568,6 +605,10 @@ public class CarTubeActivity extends CarActivity {
             gateReason.setText(waiting && noSensors
                     ? Texts.GATE_NO_SENSORS
                     : Texts.GATE_REASON_PREFIX + decision.reason.label);
+            if (bar != null) {
+                bar.setVisibility(View.GONE);
+            }
+            uiHandler.removeCallbacks(hideBar);
             gate.setVisibility(View.VISIBLE);
             exitFullscreen();
             pauseMedia();
