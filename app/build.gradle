@@ -49,6 +49,8 @@ dependencies {
     implementation 'com.github.martoreto:aauto-sdk:v4.5'
     // 只為了讓編譯器能解析 CarActivity.getSupportFragmentManager() 的回傳型別；本專案不使用 Fragment
     implementation 'androidx.fragment:fragment:1.6.2'
+    // 對齊 Kotlin stdlib 版本（1.8 起 jdk7/jdk8 已併入 kotlin-stdlib），避免與 1.6.21 重複類別
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.20')
 
     testImplementation 'junit:junit:4.13.2'
 }
