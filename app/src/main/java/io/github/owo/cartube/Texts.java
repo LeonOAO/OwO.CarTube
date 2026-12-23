@@ -9,13 +9,6 @@ final class Texts {
     static final String APP_NAME = "OwO CarTube";
 
     // ---- 車機端 ----
-    static final String GATE_TITLE_DRIVING = "行車中，影片已暫停";
-    static final String GATE_HINT_DRIVING = "車輛停妥後會自動解除，請再按一次播放。";
-    static final String GATE_TITLE_WAIT = "等待車輛狀態…";
-    static final String GATE_HINT_WAIT = "收到車輛狀態之前不會載入或播放影片。";
-    static final String GATE_REASON_PREFIX = "判斷依據：";
-    static final String GATE_NO_SENSORS = "此車機沒有提供行車狀態或駐車煞車，無法確認是否停車，因此不播放。";
-
     static final String BAR_BACK = "返回";
     static final String BAR_TV = "TV 版";
     static final String BAR_WEB = "網頁版";
@@ -29,7 +22,7 @@ final class Texts {
     static final String TOAST_RENDERER = "網頁程序已重啟";
 
     // ---- 手機端 ----
-    static final String PHONE_SUBTITLE = "在 Android Auto 停車時看 YouTube｜無遙測、無分析、無廣告 SDK";
+    static final String PHONE_SUBTITLE = "在 Android Auto 看 YouTube｜無遙測、無分析、無廣告 SDK";
 
     static final String PHONE_LOGIN_TITLE = "① 登入 YouTube（電視代碼）";
     static final String PHONE_LOGIN_BODY =
@@ -58,8 +51,8 @@ final class Texts {
     static final String PHONE_SAFETY_TITLE = "安全與隱私";
     static final String PHONE_SAFETY_BODY =
             "• 只有 INTERNET 權限；沒有 Firebase、Realm、推播、廣告 ID、定位或電話權限。\n"
-                    + "• 影片只在車機回報「可看影片」時播放；沒有資料時不播放。\n"
+                    + "• 已停用車機感測器檢查。\n"
                     + "• 只允許 YouTube 網域，其他網址一律阻擋。\n"
-                    + "• 請只在停車時使用。Google 官方的 Android Auto 目前不開放第三方影片 App，"
+                    + "• Google 官方的 Android Auto 目前不開放第三方影片 App，"
                     + "本 App 屬非官方作法，可能因 Android Auto 更新而失效。";
 }
