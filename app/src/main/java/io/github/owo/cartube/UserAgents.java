@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  */
 public final class UserAgents {
 
-    private static final Pattern CHROME_VERSION = Pattern.compile("Chrome/(\\d+(?:\\.\\d+){0,3})");
+    private static final Pattern CHROME_VERSION = Pattern.compile("Chrome/(\d+(?:\.\d+){0,3})");
 
     private UserAgents() {
     }

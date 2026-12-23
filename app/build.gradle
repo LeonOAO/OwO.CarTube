@@ -115,7 +115,7 @@ tasks.configureEach { task ->
                 targets.each { File idsFile ->
                     def orig = idsFile.getText('UTF-8')
                     def count = 0
-                    def fixed = orig.replaceAll(/(?s)<item\b([^>]*?)(?<!\/)>(.*?)<\/item>/) { all, attrs, inner ->
+                    def fixed = orig.replaceAll(/(?s)<item([^>]*?)(?<!\/)>(.*?)<\/item>/) { all, attrs, inner ->
                         def trimmed = inner.trim()
                         if (trimmed.startsWith('@') && !trimmed.contains('<')) {
                             return all
@@ -124,7 +124,8 @@ tasks.configureEach { task ->
                         return "<item${attrs} />"
                     }
                     if (fixed != orig) {
-                        task.logger.lifecycle("[patch-aauto-ids] 修改前 ${idsFile.absolutePath}:\n${orig.trim()}")
+                        task.logger.lifecycle("[patch-aauto-ids] 修改前 ${idsFile.absolutePath}:
+${orig.trim()}")
                         idsFile.setText(fixed, 'UTF-8')
                         task.logger.lifecycle("[patch-aauto-ids] 已修補 ${count} 筆 item：${idsFile.absolutePath}")
                     }
