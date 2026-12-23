@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.owo.cartube'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.github.owo.cartube'
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    // 有設定環境變數就用你自己的金鑰簽 release；沒有就退回 debug 金鑰（只適合自己測試）
+    def ksPath = System.getenv('CARTUBE_KEYSTORE')
+    if (ksPath) {
+        signingConfigs {
+            release {
+                storeFile file(ksPath)
+                storePassword System.getenv('CARTUBE_STORE_PASSWORD')
+                keyAlias System.getenv('CARTUBE_KEY_ALIAS')
+                keyPassword System.getenv('CARTUBE_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false   // 不混淆：舊 SDK 內部用反射，混淆容易壞
+            signingConfig ksPath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+        encoding 'UTF-8'   // 原始碼含繁體中文，明確指定，避免 Windows 預設編碼誤讀
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'com.github.martoreto:aauto-sdk:v4.5'
+    // 只為了讓編譯器能解析 CarActivity.getSupportFragmentManager() 的回傳型別；本專案不使用 Fragment
+    implementation 'androidx.fragment:fragment:1.6.2'
+
+    testImplementation 'junit:junit:4.13.2'
+}

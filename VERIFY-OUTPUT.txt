@@ -1,0 +1,77 @@
+# OwO CarTube v1.0.0 - verification output (2026-12-23 15:06:59, Asia/Taipei)
+# Levels: JVM unit tests = real; type-check = against HAND-WRITTEN stubs (NOT a real Android build); SDK symbols = real dex; Gradle build / device / DHU = NOT DONE
+
+## 1. Unit tests (JVM, JUnit-compatible runner; real JUnit 4.13.2 is used by Gradle)
+javac exit=0
+PASS DrivingPolicyTest.noDataIsDenied
+PASS DrivingPolicyTest.drivingStatusUnrestrictedIsAllowed
+PASS DrivingPolicyTest.drivingStatusRestrictedIsDenied
+PASS DrivingPolicyTest.drivingStatusWinsOverParkingBrake
+PASS DrivingPolicyTest.parkingBrakeIsOnlyFallback
+PASS UrlPolicyTest.youtubeHostsAreAllowed
+PASS UrlPolicyTest.googleSignInIsClassifiedSeparately
+PASS UrlPolicyTest.lookalikeAndOtherHostsAreBlocked
+PASS UrlPolicyTest.userinfoTrickIsBlocked
+PASS UrlPolicyTest.nonHttpsAndOddPortsAreBlocked
+PASS UrlPolicyTest.malformedInputIsBlocked
+PASS UserAgentsTest.desktopKeepsChromeVersionAndDropsMobileMarkers
+PASS UserAgentsTest.unknownUaIsReturnedUnchanged
+pass=13 fail=0
+
+## 2. Type-check of ALL app sources (incl. Android glue) against stubs
+javac exit=0  (app sources compiled: 10; only warnings are inside the stub files: 0)
+
+## 3. SDK symbol check against the real dex of CarStream 2.0.5
+OK   method Car; createCar (Landroid/content/Context;Landroid/support/car/CarConnectionCallback;)Landroid/support/car/Car; 
+OK   method Car; connect ()V 
+OK   method Car; disconnect ()V 
+OK   method Car; isConnected ()Z 
+OK   method Car; isConnecting ()Z 
+OK   method Car; getCarManager (Ljava/lang/String;)Ljava/lang/Object; 
+OK   field  Car; SENSOR_SERVICE Ljava/lang/String;
+OK   method CarConnectionCallback; onConnected (Landroid/support/car/Car;)V 
+OK   method CarConnectionCallback; onDisconnected (Landroid/support/car/Car;)V 
+OK   method CarConnectionCallback; <init> ()V 
+OK   field  CarSensorManager; SENSOR_RATE_NORMAL I
+OK   field  CarSensorManager; SENSOR_TYPE_DRIVING_STATUS I
+OK   field  CarSensorManager; SENSOR_TYPE_PARKING_BRAKE I
+OK   method CarSensorManager; addListener (Landroid/support/car/hardware/CarSensorManager$OnSensorChangedListener;II)Z 
+OK   method CarSensorManager; getLatestSensorEvent (I)Landroid/support/car/hardware/CarSensorEvent; 
+OK   method CarSensorManager; isSensorSupported (I)Z 
+OK   method CarSensorManager; removeListener (Landroid/support/car/hardware/CarSensorManager$OnSensorChangedListener;)V 
+OK   method CarSensorManager$OnSensorChangedListener; onSensorChanged (Landroid/support/car/hardware/CarSensorManager;Landroid/support/car/hardware/CarSensorEvent;)V 
+OK   field  CarSensorEvent; sensorType I
+OK   method CarSensorEvent; getDrivingStatusData ()Landroid/support/car/hardware/CarSensorEvent$DrivingStatusData; 
+OK   method CarSensorEvent; getParkingBrakeData ()Landroid/support/car/hardware/CarSensorEvent$ParkingBrakeData; 
+OK   method CarSensorEvent$DrivingStatusData; isVideoRestricted ()Z 
+OK   field  CarSensorEvent$ParkingBrakeData; isEngaged Z
+OK   method CarActivity; getCarUiController ()Lcom/google/android/apps/auto/sdk/CarUiController; 
+OK   method CarActivity; onCreate (Landroid/os/Bundle;)V 
+OK   method CarActivity; onStart ()V 
+OK   method CarActivity; onStop ()V 
+OK   method CarActivity; onDestroy ()V (declared in e;)
+OK   method CarActivity; onBackPressed ()V 
+OK   method CarActivity; onKeyDown (ILandroid/view/KeyEvent;)Z (declared in c;)
+OK   method CarActivity; onKeyUp (ILandroid/view/KeyEvent;)Z (declared in c;)
+OK   method CarActivity; setContentView (Landroid/view/View;)V 
+OK   method CarActivity; setIgnoreConfigChanges (I)V 
+OK   method CarActivityService; getCarActivity ()Ljava/lang/Class; 
+OK   method CarUiController; getStatusBarController ()Lcom/google/android/apps/auto/sdk/StatusBarController; 
+OK   method StatusBarController; hideAppHeader ()V 
+OK   method StatusBarController; hideConnectivityLevel ()V 
+OK   method CarToast; makeText (Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast; 
+
+CarActivityService.getCarActivity abstract: True
+CarActivity is ContextWrapper (so 'this' is a Context): True
+CarConnectionCallback abstract class: True | OnSensorChangedListener interface: True
+
+RESULT: ALL SDK SYMBOLS PRESENT
+
+## 4. Manifest permissions and network surface (URLs in app sources)
+uses-permission android:name="android.permission.INTERNET"
+app/src/main/java/io/github/owo/cartube/WebConfig.java:14:https://www.youtube.com/tv
+app/src/main/java/io/github/owo/cartube/WebConfig.java:15:https://www.youtube.com/
+app/src/main/java/io/github/owo/cartube/WebConfig.java:16:https://www.youtube.com/activate
+
+## 5. NOT verified
+Gradle/AGP build, aauto-sdk resolution from JitPack, install, Android Auto launcher visibility, DHU, real vehicle sensors, TV UI in WebView, login flow.

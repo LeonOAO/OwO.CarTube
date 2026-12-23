@@ -1,0 +1,33 @@
+package io.github.owo.cartube;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+public class UserAgentsTest {
+
+    private static final String WEBVIEW_UA =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UP1A.231105.001; wv) AppleWebKit/537.36 "
+                    + "(KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36";
+
+    @Test
+    public void desktopKeepsChromeVersionAndDropsMobileMarkers() {
+        String ua = UserAgents.desktop(WEBVIEW_UA);
+        assertEquals("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                + "Chrome/120.0.6099.230 Safari/537.36", ua);
+        assertFalse(ua.contains("Mobile"));
+        assertFalse(ua.contains("wv"));
+        assertFalse(ua.contains("Android"));
+        assertFalse(ua.contains("Pixel"));   // 不外洩機型
+        assertTrue(ua.contains("Chrome/120.0.6099.230"));
+    }
+
+    @Test
+    public void unknownUaIsReturnedUnchanged() {
+        assertEquals("SomethingElse/1.0", UserAgents.desktop("SomethingElse/1.0"));
+        assertNull(UserAgents.desktop(null));
+    }
+}
