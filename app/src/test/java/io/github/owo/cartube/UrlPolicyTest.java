@@ -62,6 +62,6 @@ public class UrlPolicyTest {
         assertVerdict(UrlPolicy.Verdict.BLOCK, "");
         assertVerdict(UrlPolicy.Verdict.BLOCK, "https://");
         assertVerdict(UrlPolicy.Verdict.BLOCK, "https://exa mple.com/");
-        assertVerdict(UrlPolicy.Verdict.BLOCK, "https://youtube.com\@evil.com/");
+        assertVerdict(UrlPolicy.Verdict.BLOCK, "https://youtube.com\\@evil.com/");
     }
 }

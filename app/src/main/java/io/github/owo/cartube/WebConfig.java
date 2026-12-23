@@ -1,7 +1,6 @@
 package io.github.owo.cartube;
 
 import android.webkit.CookieManager;
-import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebStorage;
 import android.webkit.WebView;
@@ -54,13 +53,9 @@ final class WebConfig {
 
     /** 清除登入：Cookie、網站儲存、快取與表單資料。 */
     static void clearLoginData(WebView... views) {
-        final CookieManager cookies = CookieManager.getInstance();
-        cookies.removeAllCookies(new ValueCallback<Boolean>() {
-            @Override
-            public void onReceiveValue(Boolean value) {
-                cookies.flush();
-            }
-        });
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.removeAllCookies(null);
+        cookies.flush();
         WebStorage.getInstance().deleteAllData();
         for (WebView view : views) {
             if (view != null) {

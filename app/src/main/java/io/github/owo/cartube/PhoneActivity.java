@@ -76,7 +76,19 @@ public class PhoneActivity extends Activity {
             }
         }), topMargin(8));
 
-        webView = createWebView();
+        webView = new WebView(this);
+        WebConfig.apply(webView, desktopUa);
+        webView.setWebViewClient(new GuardedWebViewClient(new GuardedWebViewClient.Listener() {
+            @Override
+            public void onBlocked(UrlPolicy.Verdict verdict, String url) {
+                toast(verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN ? Texts.TOAST_SIGN_IN : Texts.TOAST_BLOCKED);
+            }
+
+            @Override
+            public void onRendererGone() {
+                toast(Texts.TOAST_RENDERER);
+            }
+        }));
         webView.setVisibility(View.GONE);
         column.addView(webView, topMargin(12, dp(420)));
 
@@ -114,14 +126,11 @@ public class PhoneActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (webView != null) {
-            ViewGroup parent = (ViewGroup) webView.getParent();
-            if (parent != null) {
-                parent.removeView(webView);
-            }
-            webView.destroy();
-            webView = null;
+        ViewGroup parent = (ViewGroup) webView.getParent();
+        if (parent != null) {
+            parent.removeView(webView);
         }
+        webView.destroy();
         super.onDestroy();
     }
 
@@ -135,50 +144,6 @@ public class PhoneActivity extends Activity {
     }
 
     // ---------------------------------------------------------------------
-
-    private WebView createWebView() {
-        final WebView view = new WebView(this);
-        WebConfig.apply(view, desktopUa);
-        view.setWebViewClient(new GuardedWebViewClient(new GuardedWebViewClient.Listener() {
-            @Override
-            public void onBlocked(UrlPolicy.Verdict verdict, String url) {
-                toast(verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN ? Texts.TOAST_SIGN_IN : Texts.TOAST_BLOCKED);
-            }
-
-            @Override
-            public void onRendererGone() {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        rebuildWebView(view);
-                    }
-                });
-            }
-        }));
-        return view;
-    }
-
-    /** 網頁程序被系統回收後重建 WebView（保留原本位置、高度與顯示狀態）。 */
-    private void rebuildWebView(WebView crashed) {
-        if (isFinishing() || isDestroyed() || webView == null || crashed != webView) {
-            return;
-        }
-        ViewGroup parent = (ViewGroup) webView.getParent();
-        if (parent == null) {
-            return;
-        }
-        int index = parent.indexOfChild(webView);
-        ViewGroup.LayoutParams params = webView.getLayoutParams();
-        int visibility = webView.getVisibility();
-
-        parent.removeView(webView);
-        webView.destroy();
-
-        webView = createWebView();
-        webView.setVisibility(visibility);
-        parent.addView(webView, index, params);
-        toast(Texts.TOAST_RENDERER);
-    }
 
     private void loadInPhone(String url) {
         webView.setVisibility(View.VISIBLE);
