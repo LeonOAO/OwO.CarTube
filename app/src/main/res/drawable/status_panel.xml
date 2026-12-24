@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 鮮奶油框 -->
+    <solid android:color="@color/cream"/>
+    <stroke android:width="2dp" android:color="@color/caramel" android:dashWidth="7dp" android:dashGap="4dp"/>
+    <corners android:radius="22dp"/>
+    <padding android:left="16dp" android:top="14dp" android:right="16dp" android:bottom="14dp"/>
+</shape>

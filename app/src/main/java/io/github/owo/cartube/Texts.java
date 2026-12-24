@@ -37,17 +37,6 @@ final class Texts {
     static final String PHONE_LOGOUT_DONE = "已清除 Cookie 與網站資料";
     static final String PHONE_NO_BROWSER = "找不到可開啟網址的瀏覽器";
 
-    static final String PHONE_AA_TITLE = "② 讓 Android Auto 顯示本 App";
-    static final String PHONE_AA_BODY =
-            "1. 安裝本 App 時必須讓系統記錄「安裝來源 = Google Play」，Android Auto 才會接受。"
-                    + "建議用 UnknownAuto（開源、離線，需先啟動 Shizuku）選本 APK 安裝。"
-                    + "AAAD 只能安裝它自己清單內的 App，通常無法安裝自行建置的 APK。\n"
-                    + "2. 手機設定 → Android Auto → 最下方連按「版本」10 次，開啟開發人員設定。\n"
-                    + "3. 右上角 ⋮ → 開發人員設定 → 勾選「未知來源」。\n"
-                    + "4. 連接車機，到 Android Auto 的「自訂啟動器」勾選 OwO CarTube。\n"
-                    + "5. 找不到圖示時，先完全關閉 Android Auto 再重新連線。\n"
-                    + "6. 之後更新必須用同一把簽章金鑰，否則安裝會失敗。";
-
     static final String PHONE_SAFETY_TITLE = "安全與隱私";
     static final String PHONE_SAFETY_BODY =
             "• 只有 INTERNET 權限；沒有 Firebase、Realm、推播、廣告 ID、定位或電話權限。\n"

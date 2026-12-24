@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:paddingMode="stack">
+    <!-- 1. 底部巧克力陰影：蛋糕底座 -->
+    <item android:top="5dp">
+        <shape><solid android:color="@color/chocolate_shadow"/><corners android:radius="28dp"/></shape>
+    </item>
+    <!-- 2. 蛋糕本體：香草奶油 -->
+    <item android:bottom="5dp">
+        <shape>
+            <solid android:color="@color/card"/>
+            <stroke android:width="2dp" android:color="@color/border"/>
+            <corners android:radius="28dp"/>
+            <padding android:left="18dp" android:top="26dp" android:right="18dp" android:bottom="20dp"/>
+        </shape>
+    </item>
+    <!-- 3. 頂部草莓糖霜 -->
+    <item android:gravity="top|fill_horizontal" android:height="11dp" android:left="2dp" android:right="2dp" android:top="2dp">
+        <shape><solid android:color="@color/frosting"/><corners android:topLeftRadius="26dp" android:topRightRadius="26dp"/></shape>
+    </item>
+    <!-- 4. 糖霜滴落 -->
+    <item android:gravity="top|left" android:width="14dp" android:height="16dp" android:left="30dp" android:top="4dp"><shape android:shape="oval"><solid android:color="@color/frosting"/></shape></item>
+    <item android:gravity="top|left" android:width="10dp" android:height="12dp" android:left="78dp" android:top="5dp"><shape android:shape="oval"><solid android:color="@color/frosting"/></shape></item>
+    <item android:gravity="top|left" android:width="16dp" android:height="19dp" android:left="132dp" android:top="3dp"><shape android:shape="oval"><solid android:color="@color/frosting"/></shape></item>
+    <item android:gravity="top|right" android:width="12dp" android:height="15dp" android:right="96dp" android:top="4dp"><shape android:shape="oval"><solid android:color="@color/frosting"/></shape></item>
+    <item android:gravity="top|right" android:width="15dp" android:height="18dp" android:right="40dp" android:top="3dp"><shape android:shape="oval"><solid android:color="@color/frosting"/></shape></item>
+</layer-list>

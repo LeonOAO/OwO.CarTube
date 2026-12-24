@@ -3,32 +3,47 @@ package io.github.owo.cartube;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.Outline;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.webkit.WebView;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * 手機端畫面：登入 YouTube（電視代碼）、Android Auto 設定說明、清除登入資料。
+ * 手機端畫面：登入 YouTube（電視代碼）、清除登入資料。
  *
  * 這裡的 WebView 與車機端的 WebView 屬於同一個 App，所以共用同一份 Cookie 與網站儲存；
  * 在手機完成電視代碼登入後，車機端就是已登入狀態。
  * Google 帳號密碼一律在手機的瀏覽器輸入，本 App 不經手。
+ *
+ * 外觀沿用 OwO 購物小幫手的「奶油蛋糕」面板風格：
+ *   奶油漸層底 → 蛋糕面板（草莓糖霜）→ 表情徽章標題 → 奶油說明框 → 圓角膠囊按鈕。
+ * 所有文字仍集中在 {@link Texts}；表情符號只是獨立的裝飾 TextView，不改動任何既有文字。
  */
 public class PhoneActivity extends Activity {
 
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
+    // ---- 裝飾用表情（以 Unicode 跳脫表示，避免檔案編碼影響）----
+    private static final String EMOJI_STRAWBERRY = "\uD83C\uDF53"; // 🍓
+    private static final String EMOJI_CAKE = "\uD83C\uDF70";       // 🍰
+    private static final String EMOJI_LOCK = "\uD83D\uDD12";       // 🔒
+    private static final String EMOJI_CUPCAKE = "\uD83E\uDDC1";    // 🧁
+
     private WebView webView;
+    private FrameLayout webFrame;
     private boolean desktopUa = true;
 
     @Override
@@ -37,65 +52,85 @@ public class PhoneActivity extends Activity {
         desktopUa = getSharedPreferences(WebConfig.PREFS, MODE_PRIVATE)
                 .getBoolean(WebConfig.KEY_DESKTOP_UA, true);
 
+        // 背景由主題的 windowBackground（奶油漸層）提供，這裡不再塗色
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xFF0F1720);
         scroll.setFillViewport(true);
 
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(dp(20), dp(24), dp(20), dp(32));
+        column.setPadding(dp(18), dp(18), dp(18), dp(28));
         scroll.addView(column, new ViewGroup.LayoutParams(MATCH, WRAP));
 
-        column.addView(text(Texts.APP_NAME, 30, Color.WHITE, true));
-        column.addView(text(Texts.PHONE_SUBTITLE, 14, 0xFF9FB1C3, false), topMargin(6));
+        // ---- 標題列：圖示 + App 名稱 + 副標題 ----
+        column.addView(buildHeader());
+        TextView subtitle = text(Texts.PHONE_SUBTITLE, 13, getColor(R.color.text_muted), false);
+        column.addView(subtitle, params(MATCH, WRAP, 8));
 
-        // ① 登入
-        column.addView(text(Texts.PHONE_LOGIN_TITLE, 20, 0xFFFFD166, true), topMargin(28));
-        column.addView(text(Texts.PHONE_LOGIN_BODY, 15, 0xFFD0DDED, false), topMargin(8));
+        // ---- ① 登入 ----
+        LinearLayout login = panel();
+        login.addView(titleRow(EMOJI_STRAWBERRY, Texts.PHONE_LOGIN_TITLE, EMOJI_CAKE));
+        login.addView(noteBox(Texts.PHONE_LOGIN_BODY), params(MATCH, WRAP, 12));
 
-        column.addView(button(Texts.PHONE_BTN_LOAD_TV, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                loadInPhone(WebConfig.URL_TV);
-            }
-        }), topMargin(12));
-        column.addView(button(Texts.PHONE_BTN_ACTIVATE, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openInBrowser(WebConfig.URL_ACTIVATE);
-            }
-        }), topMargin(8));
-        column.addView(button(Texts.PHONE_BTN_RELOAD, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (webView.getUrl() == null) {
-                    loadInPhone(WebConfig.URL_TV);
-                } else {
-                    webView.reload();
-                }
-            }
-        }), topMargin(8));
+        login.addView(pill(Texts.PHONE_BTN_LOAD_TV, R.drawable.btn_primary, 0xFFFFFFFF,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        loadInPhone(WebConfig.URL_TV);
+                    }
+                }), params(MATCH, dp(52), 14));
 
+        LinearLayout buttonRow = new LinearLayout(this);
+        buttonRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button activate = pill(Texts.PHONE_BTN_ACTIVATE, R.drawable.btn_secondary,
+                getColor(R.color.primary_dark), new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        openInBrowser(WebConfig.URL_ACTIVATE);
+                    }
+                });
+        Button reload = pill(Texts.PHONE_BTN_RELOAD, R.drawable.btn_secondary,
+                getColor(R.color.primary_dark), new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (webView.getUrl() == null) {
+                            loadInPhone(WebConfig.URL_TV);
+                        } else {
+                            webView.reload();
+                        }
+                    }
+                });
+        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, dp(52), 1f);
+        LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, dp(52), 1f);
+        right.setMarginStart(dp(8));
+        buttonRow.addView(activate, left);
+        buttonRow.addView(reload, right);
+        login.addView(buttonRow, params(MATCH, WRAP, 8));
+
+        // 手機端的 WebView：放在擠花奶油邊的框內，載入前整個隱藏
+        webFrame = new FrameLayout(this);
+        webFrame.setBackgroundResource(R.drawable.step_panel);
+        webFrame.setVisibility(View.GONE);
         webView = createWebView();
         webView.setVisibility(View.GONE);
-        column.addView(webView, topMargin(12, dp(420)));
+        webFrame.addView(webView, new FrameLayout.LayoutParams(MATCH, dp(420)));
+        login.addView(webFrame, params(MATCH, WRAP, 12));
+        column.addView(login, params(MATCH, WRAP, 14));
 
-        // ② Android Auto 設定
-        column.addView(text(Texts.PHONE_AA_TITLE, 20, 0xFFFFD166, true), topMargin(28));
-        column.addView(text(Texts.PHONE_AA_BODY, 15, 0xFFD0DDED, false), topMargin(8));
+        // ---- ② 登出 ----
+        column.addView(pill(Texts.PHONE_BTN_LOGOUT, R.drawable.btn_danger, getColor(R.color.danger),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        WebConfig.clearLoginData(webView);
+                        toast(Texts.PHONE_LOGOUT_DONE);
+                    }
+                }), params(MATCH, dp(52), 14));
 
-        // ③ 登出
-        column.addView(button(Texts.PHONE_BTN_LOGOUT, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                WebConfig.clearLoginData(webView);
-                toast(Texts.PHONE_LOGOUT_DONE);
-            }
-        }), topMargin(24));
-
-        // ④ 安全與隱私
-        column.addView(text(Texts.PHONE_SAFETY_TITLE, 20, 0xFFFFD166, true), topMargin(28));
-        column.addView(text(Texts.PHONE_SAFETY_BODY, 14, 0xFFB8C6D4, false), topMargin(8));
+        // ---- ③ 安全與隱私 ----
+        LinearLayout safety = panel();
+        safety.addView(titleRow(EMOJI_LOCK, Texts.PHONE_SAFETY_TITLE, EMOJI_CUPCAKE));
+        safety.addView(noteBox(Texts.PHONE_SAFETY_BODY), params(MATCH, WRAP, 12));
+        column.addView(safety, params(MATCH, WRAP, 14));
 
         setContentView(scroll);
     }
@@ -135,10 +170,13 @@ public class PhoneActivity extends Activity {
     }
 
     // ---------------------------------------------------------------------
+    // WebView
+    // ---------------------------------------------------------------------
 
     private WebView createWebView() {
         final WebView view = new WebView(this);
         WebConfig.apply(view, desktopUa);
+        roundCorners(view, dp(14));
         view.setWebViewClient(new GuardedWebViewClient(new GuardedWebViewClient.Listener() {
             @Override
             public void onBlocked(UrlPolicy.Verdict verdict, String url) {
@@ -181,6 +219,7 @@ public class PhoneActivity extends Activity {
     }
 
     private void loadInPhone(String url) {
+        webFrame.setVisibility(View.VISIBLE);
         webView.setVisibility(View.VISIBLE);
         webView.loadUrl(url);
     }
@@ -197,6 +236,128 @@ public class PhoneActivity extends Activity {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
+    // ---------------------------------------------------------------------
+    // 畫面元件（奶油蛋糕風格）
+    // ---------------------------------------------------------------------
+
+    /** 最上方：App 圖示 + 名稱。 */
+    private LinearLayout buildHeader() {
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.mipmap.ic_launcher);
+        icon.setContentDescription(Texts.APP_NAME);
+        header.addView(icon, new LinearLayout.LayoutParams(dp(46), dp(46)));
+
+        TextView name = text(Texts.APP_NAME, 28, getColor(R.color.primary_dark), true);
+        name.setMaxLines(1);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(WRAP, WRAP);
+        nameParams.setMarginStart(dp(12));
+        header.addView(name, nameParams);
+        return header;
+    }
+
+    /**
+     * 蛋糕面板：底部巧克力陰影、奶油本體、頂部草莓糖霜與糖霜滴落。
+     * 內距由背景圖本身提供，所以這裡先設定背景、不要再手動 setPadding。
+     */
+    private LinearLayout panel() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundResource(R.drawable.panel);
+        return panel;
+    }
+
+    /** 標題列：左側表情徽章（奶油小圓盤）+ 標題文字 + 右側小表情。 */
+    private LinearLayout titleRow(String badgeEmoji, String title, String tailEmoji) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView badge = new TextView(this);
+        badge.setText(badgeEmoji);
+        badge.setTextSize(16);
+        badge.setGravity(Gravity.CENTER);
+        badge.setIncludeFontPadding(false);
+        badge.setBackgroundResource(R.drawable.emoji_badge);
+        badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(dp(32), dp(32));
+        badgeParams.setMarginEnd(dp(8));
+        row.addView(badge, badgeParams);
+
+        // 標題允許換行（較長的標題在窄螢幕上會折成兩行，不會被截斷）
+        TextView titleView = text(title, 17, getColor(R.color.primary_dark), true);
+        row.addView(titleView, new LinearLayout.LayoutParams(0, WRAP, 1f));
+
+        TextView tail = new TextView(this);
+        tail.setText(tailEmoji);
+        tail.setTextSize(14);
+        tail.setIncludeFontPadding(false);
+        tail.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams tailParams = new LinearLayout.LayoutParams(WRAP, WRAP);
+        tailParams.setMarginStart(dp(6));
+        row.addView(tail, tailParams);
+        return row;
+    }
+
+    /**
+     * 奶油說明框（虛線焦糖邊）：把多行說明依「換行」逐行顯示。
+     * 只是排版：每一行的文字與原本完全相同，沒有增刪或改寫。
+     */
+    private LinearLayout noteBox(String body) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.status_panel);
+        String[] lines = body.split("\n");
+        boolean first = true;
+        for (String line : lines) {
+            if (line.trim().isEmpty()) {
+                continue;
+            }
+            TextView view = text(line, 14, getColor(R.color.text_primary), false);
+            view.setLineSpacing(dp(3), 1f);
+            box.addView(view, params(MATCH, WRAP, first ? 0 : 8));
+            first = false;
+        }
+        return box;
+    }
+
+    /** 圓角膠囊按鈕（高 52dp、圓角 26dp），三種樣式由背景圖與文字色決定。 */
+    private Button pill(String label, int backgroundRes, int textColor, View.OnClickListener onClick) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextColor(textColor);
+        button.setTextSize(15);
+        button.setTypeface(button.getTypeface(), Typeface.BOLD);
+        button.setBackgroundResource(backgroundRes);
+        button.setStateListAnimator(null);     // 去掉系統按鈕的陰影抬起動畫，維持扁平的奶油質感
+        button.setMinHeight(0);
+        button.setMinimumHeight(0);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(dp(12), 0, dp(12), 0);
+        button.setOnClickListener(onClick);
+        return button;
+    }
+
+    /** 讓 View 的內容被裁成圓角（WebView 放進圓角框時用）。 */
+    private void roundCorners(View view, final int radiusPx) {
+        view.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, Outline outline) {
+                outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radiusPx);
+            }
+        });
+        view.setClipToOutline(true);
+    }
+
+    // ---------------------------------------------------------------------
+    // 小工具
+    // ---------------------------------------------------------------------
+
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
@@ -207,30 +368,14 @@ public class PhoneActivity extends Activity {
         view.setTextSize(sp);
         view.setTextColor(color);
         if (bold) {
-            view.setTypeface(view.getTypeface(), android.graphics.Typeface.BOLD);
+            view.setTypeface(view.getTypeface(), Typeface.BOLD);
         }
         return view;
     }
 
-    private Button button(String label, View.OnClickListener onClick) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setAllCaps(false);
-        button.setTextColor(Color.WHITE);
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(0xFF2B3642);
-        background.setCornerRadius(dp(12));
-        button.setBackground(background);
-        button.setOnClickListener(onClick);
-        return button;
-    }
-
-    private LinearLayout.LayoutParams topMargin(int topDp) {
-        return topMargin(topDp, WRAP);
-    }
-
-    private LinearLayout.LayoutParams topMargin(int topDp, int heightPx) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH, heightPx);
+    /** 寬、高（像素或 MATCH/WRAP）與上方間距（dp）。 */
+    private LinearLayout.LayoutParams params(int width, int height, int topDp) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, height);
         params.topMargin = dp(topDp);
         return params;
     }

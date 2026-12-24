@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 與 OwO 購物小幫手相同的「奶油蛋糕」配色 -->
+    <!-- 主色：草莓奶油 -->
+    <color name="primary">#EC7A9C</color>
+    <color name="primary_dark">#B5577A</color>
+    <color name="primary_soft">#FFEAF0</color>
+    <!-- 底色：香草奶油 -->
+    <color name="surface">#FFF8EE</color>
+    <color name="card">#FFFDF8</color>
+    <!-- 文字：巧克力與拿鐵 -->
+    <color name="text_primary">#6B4226</color>
+    <color name="text_secondary">#A88B76</color>
+    <!-- 較深的輔助文字：小字用，對比約 5:1（text_secondary 只有約 3:1） -->
+    <color name="text_muted">#7D5F49</color>
+    <!-- 邊框：餅乾邊 -->
+    <color name="border">#F3D7C2</color>
+    <!-- 狀態色 -->
+    <color name="danger">#E06C6C</color>
+    <!-- 裝飾色 -->
+    <color name="cream">#FFF3DC</color>
+    <color name="caramel">#E8B07A</color>
+    <color name="frosting">#F9B9CB</color>
+    <color name="chocolate_shadow">#226B4226</color>
+    <!-- App 圖示底色 -->
+    <color name="ic_launcher_background">#FFF3DC</color>
+</resources>

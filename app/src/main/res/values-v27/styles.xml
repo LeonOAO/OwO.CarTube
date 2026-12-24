@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CarTube" parent="Base.Theme.CarTube">
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>
