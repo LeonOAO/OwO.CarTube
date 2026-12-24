@@ -41,6 +41,8 @@ public class PhoneActivity extends Activity {
     private static final String EMOJI_CAKE = "\uD83C\uDF70";       // 🍰
     private static final String EMOJI_LOCK = "\uD83D\uDD12";       // 🔒
     private static final String EMOJI_CUPCAKE = "\uD83E\uDDC1";    // 🧁
+    private static final String EMOJI_GLOBE = "\uD83C\uDF10";      // 🌐
+    private static final String EMOJI_PHONE = "\uD83D\uDCF1";      // 📱
 
     private WebView webView;
     private FrameLayout webFrame;
@@ -113,6 +115,42 @@ public class PhoneActivity extends Activity {
         webFrame.addView(webView, new FrameLayout.LayoutParams(MATCH, dp(420)));
         login.addView(webFrame, params(MATCH, WRAP, 12));
         column.addView(login, params(MATCH, WRAP, 14));
+
+        // ---- 網頁版測試 ----
+        LinearLayout testPanel = panel();
+        testPanel.addView(titleRow(EMOJI_GLOBE, Texts.PHONE_TEST_TITLE, EMOJI_PHONE));
+
+        LinearLayout testRow = new LinearLayout(this);
+        testRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button openWebBtn = pill(Texts.PHONE_BTN_OPEN_WEB, R.drawable.btn_secondary,
+                getColor(R.color.primary_dark), new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        loadInPhone(WebConfig.URL_WEB);
+                    }
+                });
+        final Button modeBtn = pill(desktopUa ? Texts.PHONE_MODE_DESKTOP : Texts.PHONE_MODE_MOBILE,
+                R.drawable.btn_secondary, getColor(R.color.primary_dark), null);
+        modeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                desktopUa = !desktopUa;
+                getSharedPreferences(WebConfig.PREFS, MODE_PRIVATE)
+                        .edit().putBoolean(WebConfig.KEY_DESKTOP_UA, desktopUa).apply();
+                modeBtn.setText(desktopUa ? Texts.PHONE_MODE_DESKTOP : Texts.PHONE_MODE_MOBILE);
+                if (webView.getVisibility() == View.VISIBLE && !WebConfig.isTvUserAgent(webView)) {
+                    WebConfig.setUserAgentMode(webView, desktopUa);
+                    webView.reload();
+                }
+            }
+        });
+        LinearLayout.LayoutParams tLeft = new LinearLayout.LayoutParams(0, dp(52), 1f);
+        LinearLayout.LayoutParams tRight = new LinearLayout.LayoutParams(0, dp(52), 1f);
+        tRight.setMarginStart(dp(8));
+        testRow.addView(openWebBtn, tLeft);
+        testRow.addView(modeBtn, tRight);
+        testPanel.addView(testRow, params(MATCH, WRAP, 12));
+        column.addView(testPanel, params(MATCH, WRAP, 14));
 
         // ---- 登出 ----
         column.addView(pill(Texts.PHONE_BTN_LOGOUT, R.drawable.btn_danger, getColor(R.color.danger),

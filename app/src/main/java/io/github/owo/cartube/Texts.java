@@ -34,6 +34,10 @@ final class Texts {
     static final String PHONE_BTN_LOGOUT = "登出並清除登入資料";
     static final String PHONE_LOGOUT_DONE = "已清除 Cookie 與網站資料";
     static final String PHONE_NO_BROWSER = "找不到可開啟網址的瀏覽器";
+    static final String PHONE_TEST_TITLE = "網頁版測試";
+    static final String PHONE_BTN_OPEN_WEB = "開啟網頁版";
+    static final String PHONE_MODE_DESKTOP = "目前：電腦版";
+    static final String PHONE_MODE_MOBILE = "目前：手機版";
 
     static final String PHONE_SAFETY_TITLE = "免責聲明";
     static final String PHONE_SAFETY_BODY =

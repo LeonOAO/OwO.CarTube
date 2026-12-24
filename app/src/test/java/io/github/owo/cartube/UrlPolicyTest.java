@@ -29,11 +29,11 @@ public class UrlPolicyTest {
     }
 
     @Test
-    public void googleSignInPagesAreBlockedWithSignInVerdict() {
-        assertVerdict(UrlPolicy.Verdict.BLOCK_SIGN_IN, "https://accounts.google.com/signin/v2/identifier");
-        assertVerdict(UrlPolicy.Verdict.BLOCK_SIGN_IN, "https://accounts.google.com.tw/ServiceLogin");
-        assertVerdict(UrlPolicy.Verdict.BLOCK_SIGN_IN, "https://accounts.google.co.jp/");
-        assertVerdict(UrlPolicy.Verdict.BLOCK_SIGN_IN, "https://ACCOUNTS.GOOGLE.COM/");
+    public void googleSignInPagesAreAllowed() {
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.com/signin/v2/identifier");
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.com.tw/ServiceLogin");
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.co.jp/");
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://ACCOUNTS.GOOGLE.COM/");
     }
 
     @Test

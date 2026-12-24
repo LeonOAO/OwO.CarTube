@@ -4,40 +4,41 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 由系統 WebView 的預設 UA 產生「桌面版 Chrome」UA（純 Java，可單元測試）。
+ * 產生桌面版 / 手機版 / 電視版 UA（純 Java，可單元測試）。
  *
- * 用途只有一個：讓 YouTube 的電視／桌面版介面在車機大螢幕上正常排版。
- * 本 App 不會在 WebView 內登入 Google，所以這不是用來繞過 Google 的登入限制。
+ * - 電視版（TV）：維持 Leanback / Cobalt UA，供 youtube.com/tv 使用。
+ * - 桌面版（desktop）：使用標準 Linux 桌面 Firefox UA，避開 Chrome WebView 的 wv / Client Hints 檢查。
+ * - 手機版（mobile）：保留系統 WebView 預設 UA 並移除 "; wv" 與 "Version/4.0 " 標記。
  */
 public final class UserAgents {
 
     private static final Pattern CHROME_VERSION = Pattern.compile("Chrome/(\\d+(?:\\.\\d+){0,3})");
 
-    /**
-     * 電視／主機型態的 UA，只用在載入 YouTube TV 版（youtube.com/tv）。
-     *
-     * 為什麼需要：YouTube 的電視介面只提供給電視與主機的 App；偵測到一般瀏覽器會把
-     * youtube.com/tv 導回 youtube.com。
-     *
-     * 來源（二手，未在實機驗證）：Linux Addicts〈How to watch YouTube TV (Leanback) in your web
-     * browser〉列出此字串，並說明取自 VacuumTube；字串格式是 PS4 YouTube 應用程式的 Cobalt UA。
-     * 這個字串日後可能被 YouTube 調整而失效，所以集中放在這一個常數，要換只改這裡。
-     */
     public static final String TV = "Mozilla/5.0 (PS4; Leanback Shell) Cobalt/26.lts.0-qa; compatible;";
+    public static final String DESKTOP_FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0";
 
     private UserAgents() {
     }
 
-    /** 找不到 Chrome 版本時原樣回傳，不猜測。 */
+    /** 桌面版 UA：統一使用標準桌面 Firefox UA，避免 WebView 特徵觸發不安全瀏覽器阻擋。 */
     public static String desktop(String defaultUa) {
         if (defaultUa == null) {
             return null;
         }
-        Matcher m = CHROME_VERSION.matcher(defaultUa);
-        if (!m.find()) {
+        if (!CHROME_VERSION.matcher(defaultUa).find()) {
             return defaultUa;
         }
-        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/"
-                + m.group(1) + " Safari/537.36";
+        return DESKTOP_FIREFOX;
+    }
+
+    /** 手機版 UA：移除 Android WebView 特有的 "; wv" 與 "Version/x.x " 標記。 */
+    public static String mobile(String defaultUa) {
+        if (defaultUa == null) {
+            return null;
+        }
+        String cleaned = defaultUa.replace("; wv", "").replace("wv", "");
+        cleaned = cleaned.replaceAll("Version/\\d+(?:\\.\\d+)*\\s*", "");
+        cleaned = cleaned.replaceAll("\\s{2,}", " ").trim();
+        return cleaned;
     }
 }

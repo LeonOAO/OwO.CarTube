@@ -60,7 +60,7 @@ public final class UrlPolicy {
             host = host.substring(0, host.length() - 1);
         }
         if (host.equals("accounts.google.com") || host.startsWith("accounts.google.")) {
-            return Verdict.BLOCK_SIGN_IN;
+            return Verdict.ALLOW;
         }
         for (String suffix : ALLOWED_SUFFIXES) {
             if (host.equals(suffix) || host.endsWith("." + suffix)) {

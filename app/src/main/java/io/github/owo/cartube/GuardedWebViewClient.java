@@ -1,5 +1,6 @@
 package io.github.owo.cartube;
 
+import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -32,6 +33,12 @@ class GuardedWebViewClient extends WebViewClient {
     @SuppressWarnings("deprecation")
     public boolean shouldOverrideUrlLoading(WebView view, String url) {
         return !isAllowed(url);
+    }
+
+    @Override
+    public void onPageFinished(WebView view, String url) {
+        super.onPageFinished(view, url);
+        CookieManager.getInstance().flush();
     }
 
     @Override

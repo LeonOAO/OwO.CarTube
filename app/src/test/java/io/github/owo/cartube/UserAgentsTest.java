@@ -14,29 +14,38 @@ public class UserAgentsTest {
                     + "(KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36";
 
     @Test
-    public void desktopKeepsChromeVersionAndDropsMobileMarkers() {
+    public void desktopUsesFirefoxAndDropsWebViewMarkers() {
         String ua = UserAgents.desktop(WEBVIEW_UA);
-        assertEquals("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                + "Chrome/120.0.6099.230 Safari/537.36", ua);
+        assertEquals(UserAgents.DESKTOP_FIREFOX, ua);
+        assertTrue(ua.contains("Firefox/"));
         assertFalse(ua.contains("Mobile"));
         assertFalse(ua.contains("wv"));
         assertFalse(ua.contains("Android"));
-        assertFalse(ua.contains("Pixel"));   // 不外洩機型
+        assertFalse(ua.contains("Pixel"));
+    }
+
+    @Test
+    public void mobileDropsWebViewMarkersAndKeepsChrome() {
+        String ua = UserAgents.mobile(WEBVIEW_UA);
+        assertFalse(ua.contains("; wv"));
+        assertFalse(ua.contains("Version/4.0"));
         assertTrue(ua.contains("Chrome/120.0.6099.230"));
+        assertTrue(ua.contains("Mobile"));
     }
 
     @Test
     public void tvUserAgentLooksLikeALeanbackClientAndLeaksNothing() {
         assertTrue(UserAgents.TV.startsWith("Mozilla/5.0 (PS4; Leanback Shell)"));
         assertTrue(UserAgents.TV.contains("Cobalt/"));
-        assertFalse(UserAgents.TV.contains("Android"));   // 不外洩手機系統
+        assertFalse(UserAgents.TV.contains("Android"));
         assertFalse(UserAgents.TV.contains("wv"));
-        assertFalse(UserAgents.TV.contains("Pixel"));     // 不外洩機型
+        assertFalse(UserAgents.TV.contains("Pixel"));
     }
 
     @Test
     public void unknownUaIsReturnedUnchanged() {
         assertEquals("SomethingElse/1.0", UserAgents.desktop("SomethingElse/1.0"));
         assertNull(UserAgents.desktop(null));
+        assertNull(UserAgents.mobile(null));
     }
 }
