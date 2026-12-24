@@ -49,12 +49,6 @@ final class WebConfig {
         String systemDefault = s.getUserAgentString();
         if (desktopUa) {
             s.setUserAgentString(UserAgents.desktop(systemDefault));
-        } else {
-            // 手機 UA 模式：只移除 "; wv" 標記，其餘維持系統預設
-            String stripped = UserAgents.stripWebViewMarker(systemDefault);
-            if (stripped != null && !stripped.equals(systemDefault)) {
-                s.setUserAgentString(stripped);
-            }
         }
     }
 

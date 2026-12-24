@@ -161,7 +161,7 @@ public class CarTubeActivity extends CarActivity {
         webView = new WebView(this);
         WebConfig.apply(webView, desktopUa);
         webView.setWebViewClient(new GuardedWebViewClient(blockListener));
-        webView.setWebChromeClient(new VideoChromeClient(chromeHost));
+        webView.setWebChromeClient(new VideoChromeClient(chromeHost, blockListener));
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
         root.addView(webView, new FrameLayout.LayoutParams(MATCH, MATCH));
@@ -387,7 +387,7 @@ public class CarTubeActivity extends CarActivity {
         webView = new WebView(this);
         WebConfig.apply(webView, desktopUa);
         webView.setWebViewClient(new GuardedWebViewClient(blockListener));
-        webView.setWebChromeClient(new VideoChromeClient(chromeHost));
+        webView.setWebChromeClient(new VideoChromeClient(chromeHost, blockListener));
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
         root.addView(webView, 0, new FrameLayout.LayoutParams(MATCH, MATCH));

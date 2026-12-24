@@ -1,6 +1,7 @@
 package io.github.owo.cartube;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -8,6 +9,10 @@ public class UrlPolicyTest {
 
     private static void assertVerdict(UrlPolicy.Verdict expected, String url) {
         assertEquals(url, expected, UrlPolicy.check(url));
+    }
+
+    private static void assertNotAllowed(String url) {
+        assertTrue(url, UrlPolicy.check(url) != UrlPolicy.Verdict.ALLOW);
     }
 
     @Test
@@ -24,9 +29,22 @@ public class UrlPolicyTest {
     }
 
     @Test
-    public void googleSignInIsAllowed() {
-        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.com/signin/v2/identifier");
-        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.com.tw/ServiceLogin");
+    public void googleSignInPagesAreBlockedWithSignInVerdict() {
+        assertVerdict(UrlPolicy.Verdict.BLOCK_SIGN_IN, "https://accounts.google.com/signin/v2/identifier");
+        assertVerdict(UrlPolicy.Verdict.BLOCK_SIGN_IN, "https://accounts.google.com.tw/ServiceLogin");
+        assertVerdict(UrlPolicy.Verdict.BLOCK_SIGN_IN, "https://accounts.google.co.jp/");
+        assertVerdict(UrlPolicy.Verdict.BLOCK_SIGN_IN, "https://ACCOUNTS.GOOGLE.COM/");
+    }
+
+    @Test
+    public void googleSignInLookalikesAreNeverAllowed() {
+        assertNotAllowed("https://accounts.google.evil.com/");
+        assertNotAllowed("https://accounts.google.com.evil.com/");
+        assertNotAllowed("https://foo.accounts.google.com/");
+    }
+
+    @Test
+    public void otherAccountHostsKeepWorking() {
         assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.youtube.com/accounts/SetSID");
         assertVerdict(UrlPolicy.Verdict.ALLOW, "https://myaccount.google.com/");
     }

@@ -8,8 +8,9 @@ import java.util.Locale;
  * 主框架導覽白名單（純 Java，可在 JVM 單元測試）。
  *
  * - 只允許 https（連接埠只能是預設或 443）。
- * - 允許 YouTube 網域與 Google 登入相關網域（accounts.google.com 等）；
- *   其他一律擋下，不會轉交給其他 App。
+ * - 允許 YouTube 網域與 accounts.youtube.com 等少數相關網域。
+ * - Google 登入頁（accounts.google.*）不放行，回報 BLOCK_SIGN_IN，由 App 提示「已封鎖」。
+ * - 其他一律擋下，不會轉交給其他 App。
  */
 public final class UrlPolicy {
 
@@ -20,7 +21,6 @@ public final class UrlPolicy {
             "youtube.com",
             "youtu.be",
             "youtube-nocookie.com",
-            "accounts.google.com",
             "accounts.youtube.com",
             "myaccount.google.com",
             "oauth2.googleapis.com"
@@ -60,7 +60,7 @@ public final class UrlPolicy {
             host = host.substring(0, host.length() - 1);
         }
         if (host.equals("accounts.google.com") || host.startsWith("accounts.google.")) {
-            return Verdict.ALLOW;
+            return Verdict.BLOCK_SIGN_IN;
         }
         for (String suffix : ALLOWED_SUFFIXES) {
             if (host.equals(suffix) || host.endsWith("." + suffix)) {

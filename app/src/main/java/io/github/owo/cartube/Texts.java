@@ -17,7 +17,7 @@ final class Texts {
     static final String UA_MOBILE = "手機 UA";
     static final String MENU_BUTTON = "☰";
 
-    static final String TOAST_SIGN_IN = "請在手機登入：手機開啟 youtube.com/activate 輸入電視代碼";
+    static final String TOAST_SIGN_IN = "已封鎖 Google 登入頁。請在手機登入：手機開啟 youtube.com/activate 輸入電視代碼";
     static final String TOAST_BLOCKED = "已阻擋非 YouTube 網址";
     static final String TOAST_RENDERER = "網頁程序已重啟";
 

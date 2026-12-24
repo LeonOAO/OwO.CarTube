@@ -18,21 +18,29 @@ class VideoChromeClient extends WebChromeClient {
     }
 
     private final Host host;
+    /** 彈出視窗要導向被封鎖的網址時，用它提示「已封鎖」；可為 null（不提示）。 */
+    private final GuardedWebViewClient.Listener blockListener;
 
     VideoChromeClient(Host host) {
+        this(host, null);
+    }
+
+    VideoChromeClient(Host host, GuardedWebViewClient.Listener blockListener) {
         this.host = host;
+        this.blockListener = blockListener;
     }
 
     @Override
     public boolean onCreateWindow(final WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
         WebView temp = new WebView(view.getContext());
-        // 彈出視窗的暫時 WebView 沒有經過 WebConfig，沿用主 WebView 已處理過的 UA（不含 "; wv"）
-        temp.getSettings().setUserAgentString(view.getSettings().getUserAgentString());
         temp.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
-                if (UrlPolicy.check(url) == UrlPolicy.Verdict.ALLOW) {
+                UrlPolicy.Verdict verdict = UrlPolicy.check(url);
+                if (verdict == UrlPolicy.Verdict.ALLOW) {
                     view.loadUrl(url);
+                } else if (blockListener != null) {
+                    blockListener.onBlocked(verdict, url);   // 不彈窗、不放行，只提示已封鎖
                 }
                 v.destroy();
                 return true;
