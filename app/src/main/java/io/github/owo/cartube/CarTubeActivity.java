@@ -100,9 +100,7 @@ public class CarTubeActivity extends CarActivity {
         if (bar != null) {
             bar.setVisibility(View.GONE);
         }
-        if (webView != null) {
-            webView.onPause();
-        }
+        // 移除 webView.onPause()，避免車機切換倒車顯影（R 檔）時中斷背景音訊與影片播放
         super.onStop();
     }
 
