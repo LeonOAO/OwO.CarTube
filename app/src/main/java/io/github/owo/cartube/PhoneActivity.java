@@ -41,8 +41,8 @@ public class PhoneActivity extends Activity {
     private static final String EMOJI_CAKE = "\uD83C\uDF70";       // 🍰
     private static final String EMOJI_LOCK = "\uD83D\uDD12";       // 🔒
     private static final String EMOJI_CUPCAKE = "\uD83E\uDDC1";    // 🧁
-    private static final String EMOJI_GLOBE = "\uD83C\uDF10";      // 🌐
-    private static final String EMOJI_PHONE = "\uD83D\uDCF1";      // 📱
+    private static final String EMOJI_COOKIE = "\uD83C\uDF6A";     // 🍪
+    private static final String EMOJI_CHOCOLATE = "\uD83C\uDF6B";  // 🍫
 
     private WebView webView;
     private FrameLayout webFrame;
@@ -118,7 +118,7 @@ public class PhoneActivity extends Activity {
 
         // ---- 網頁版測試 ----
         LinearLayout testPanel = panel();
-        testPanel.addView(titleRow(EMOJI_GLOBE, Texts.PHONE_TEST_TITLE, EMOJI_PHONE));
+        testPanel.addView(titleRow(EMOJI_COOKIE, Texts.PHONE_TEST_TITLE, EMOJI_CHOCOLATE));
 
         LinearLayout testRow = new LinearLayout(this);
         testRow.setOrientation(LinearLayout.HORIZONTAL);
