@@ -59,7 +59,7 @@ public final class UrlPolicy {
         if (host.endsWith(".")) {
             host = host.substring(0, host.length() - 1);
         }
-        if (host.equals("accounts.google.com") || host.startsWith("accounts.google.")) {
+        if (isGoogleSignInHost(host)) {
             return Verdict.ALLOW;
         }
         for (String suffix : ALLOWED_SUFFIXES) {
@@ -68,5 +68,13 @@ public final class UrlPolicy {
             }
         }
         return Verdict.BLOCK;
+    }
+
+    private static boolean isGoogleSignInHost(String host) {
+        if (host.equals("accounts.google.com")) {
+            return true;
+        }
+        // 只允許 accounts.google.<合法國碼後綴>（例如 accounts.google.com.tw、accounts.google.co.jp）
+        return host.matches("accounts\\.google\\.(com\\.[a-z]{2}|co\\.[a-z]{2}|[a-z]{2,3})");
     }
 }
