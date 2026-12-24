@@ -25,10 +25,10 @@ final class Texts {
 
     static final String PHONE_LOGIN_TITLE = "登入 YouTube（電視代碼）";
     static final String PHONE_LOGIN_BODY =
-            "1. 按「載入 TV 版」，選「登入」取得代碼。\n"
-                    + "2. 按「開啟輸入代碼頁」，在瀏覽器登入並輸入代碼。\n"
-                    + "3. 回來按「重新整理」，確認為「已登入」畫面。";
-    static final String PHONE_BTN_LOAD_TV = "載入 TV 版";
+            "1. 按「索取登入代碼」，登入取得代碼。\n"
+                    + "2. 按「開啟輸入代碼頁」，輸入代碼並登入。\n"
+                    + "3. 按「重新整理」，確認已登入成功。";
+    static final String PHONE_BTN_LOAD_TV = "索取登入代碼";
     static final String PHONE_BTN_ACTIVATE = "開啟輸入代碼頁";
     static final String PHONE_BTN_RELOAD = "重新整理";
     static final String PHONE_BTN_LOGOUT = "登出並清除登入資料";
