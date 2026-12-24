@@ -8,8 +8,14 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:resizeableActivity="true"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false">
+
+        <!-- 宣告支援超寬螢幕比例，避免部分車機將 App 鎖在 16:9 置中補黑邊 -->
+        <meta-data
+            android:name="android.max_aspect"
+            android:value="3.0" />
 
         <!-- 讓 Android Auto 知道本 App 提供投影服務 -->
         <meta-data

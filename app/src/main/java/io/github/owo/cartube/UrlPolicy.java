@@ -70,6 +70,36 @@ public final class UrlPolicy {
         return Verdict.BLOCK;
     }
 
+    static boolean isGoogleSignInUrl(String url) {
+        String host = extractHost(url);
+        return host != null && isGoogleSignInHost(host);
+    }
+
+    static boolean isYouTubeAppUrl(String url) {
+        String host = extractHost(url);
+        if (host == null) {
+            return false;
+        }
+        return host.equals("youtube.com") || (host.endsWith(".youtube.com") && !host.equals("accounts.google.com"));
+    }
+
+    private static String extractHost(String url) {
+        if (url == null) {
+            return null;
+        }
+        try {
+            URI uri = new URI(url.trim());
+            String host = uri.getHost();
+            if (host == null || host.isEmpty()) {
+                return null;
+            }
+            host = host.toLowerCase(Locale.ROOT);
+            return host.endsWith(".") ? host.substring(0, host.length() - 1) : host;
+        } catch (URISyntaxException e) {
+            return null;
+        }
+    }
+
     private static boolean isGoogleSignInHost(String host) {
         if (host.equals("accounts.google.com")) {
             return true;

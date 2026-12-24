@@ -42,7 +42,7 @@ final class WebConfig {
         webView.setBackgroundColor(0xFF000000);
     }
 
-    /** true = 桌面版 Firefox UA；false = 去除 wv 標記的手機版 UA。 */
+    /** true = 同版本桌面版 Chrome UA；false = 去除 wv 標記的手機版 UA。 */
     static void setUserAgentMode(WebView webView, boolean desktopUa) {
         WebSettings s = webView.getSettings();
         s.setUserAgentString(null);                   // 先還原成系統預設

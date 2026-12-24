@@ -14,10 +14,14 @@ public class UserAgentsTest {
                     + "(KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36";
 
     @Test
-    public void desktopUsesFirefoxAndDropsWebViewMarkers() {
+    public void desktopUsesMatchingChromeAndDropsWebViewMarkers() {
         String ua = UserAgents.desktop(WEBVIEW_UA);
-        assertEquals(UserAgents.DESKTOP_FIREFOX, ua);
-        assertTrue(ua.contains("Firefox/"));
+        assertEquals(
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                        + "(KHTML, like Gecko) Chrome/120.0.6099.230 Safari/537.36",
+                ua
+        );
+        assertTrue(ua.contains("Chrome/120.0.6099.230"));
         assertFalse(ua.contains("Mobile"));
         assertFalse(ua.contains("wv"));
         assertFalse(ua.contains("Android"));

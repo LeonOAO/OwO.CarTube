@@ -191,29 +191,22 @@ public class CarTubeActivity extends CarActivity {
         root.addView(menuButton, menuParams);
 
         bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setOrientation(LinearLayout.VERTICAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(8), dp(8), dp(8), dp(8));
         bar.setBackground(roundedBackground(0xE6202830, dp(14)));
         bar.setVisibility(View.GONE);
 
-        addBarButton(Texts.BAR_BACK, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                onBackPressed();
-                scheduleBarHide();
-            }
-        });
-        addBarButton(Texts.BAR_TV, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                load(WebConfig.URL_TV);
-            }
-        });
-        addBarButton(Texts.BAR_WEB, new View.OnClickListener() {
+        addBarButton("瀏覽器模式", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 load(WebConfig.URL_WEB);
+            }
+        });
+        addBarButton("電視模式", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                load(WebConfig.URL_TV);
             }
         });
         addBarButton(Texts.BAR_RELOAD, new View.OnClickListener() {
@@ -223,12 +216,19 @@ public class CarTubeActivity extends CarActivity {
                 scheduleBarHide();
             }
         });
-        uaButton = addBarButton(desktopUa ? Texts.UA_DESKTOP : Texts.UA_MOBILE, new View.OnClickListener() {
+        addBarButton("返回", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onBackPressed();
+                scheduleBarHide();
+            }
+        });
+        uaButton = addBarButton(desktopUa ? "電腦 UI" : "手機 UI", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 desktopUa = !desktopUa;
                 prefs.edit().putBoolean(WebConfig.KEY_DESKTOP_UA, desktopUa).apply();
-                uaButton.setText(desktopUa ? Texts.UA_DESKTOP : Texts.UA_MOBILE);
+                uaButton.setText(desktopUa ? "電腦 UI" : "手機 UI");
                 // TV 版正在使用電視型態 UA：只記住選擇，不重設 UA、不重新載入（否則會被導回 youtube.com）
                 if (!WebConfig.isTvUserAgent(webView)) {
                     WebConfig.setUserAgentMode(webView, desktopUa);
@@ -237,7 +237,16 @@ public class CarTubeActivity extends CarActivity {
                 scheduleBarHide();
             }
         });
-        addBarButton("隱藏", new View.OnClickListener() {
+        addBarButton("視窗解析度", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String msg = "實際視窗：" + root.getWidth() + " x " + root.getHeight();
+                Log.i(TAG, msg);
+                CarToast.makeText(CarTubeActivity.this, msg, Toast.LENGTH_LONG).show();
+                scheduleBarHide();
+            }
+        });
+        addBarButton("隱藏選單", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 bar.setVisibility(View.GONE);
@@ -255,8 +264,8 @@ public class CarTubeActivity extends CarActivity {
     private Button addBarButton(String text, View.OnClickListener onClick) {
         Button button = makeButton(text);
         button.setOnClickListener(onClick);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(WRAP, dp(56));
-        params.setMargins(dp(4), 0, dp(4), 0);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH, dp(52));
+        params.setMargins(0, dp(4), 0, dp(4));
         bar.addView(button, params);
         return button;
     }
