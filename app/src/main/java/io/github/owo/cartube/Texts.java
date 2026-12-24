@@ -25,10 +25,9 @@ final class Texts {
 
     static final String PHONE_LOGIN_TITLE = "登入 YouTube（電視代碼）";
     static final String PHONE_LOGIN_BODY =
-            "Google 不允許在內嵌 WebView 輸入帳密，所以改用 YouTube 的電視代碼登入：\n"
-                    + "1. 按「載入 TV 版」，在畫面的選單選「登入」，會出現一組代碼。\n"
-                    + "2. 按「開啟輸入代碼頁」，在手機瀏覽器登入並輸入代碼。\n"
-                    + "3. 回到這裡重新整理，確認已顯示你的帳號。車機端會共用這個登入。";
+            "1. 按「載入 TV 版」，選「登入」取得代碼。\n"
+                    + "2. 按「開啟輸入代碼頁」，在瀏覽器登入並輸入代碼。\n"
+                    + "3. 回來按「重新整理」，確認為「已登入」畫面。";
     static final String PHONE_BTN_LOAD_TV = "載入 TV 版";
     static final String PHONE_BTN_ACTIVATE = "開啟輸入代碼頁";
     static final String PHONE_BTN_RELOAD = "重新整理";
