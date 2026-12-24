@@ -1,11 +1,14 @@
 package io.github.owo.cartube;
 
 import android.graphics.Bitmap;
+import android.os.Message;
 import android.view.View;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
-/** 處理 HTML5 影片全螢幕；網頁要求的麥克風／相機等權限一律拒絕。 */
+/** 處理 HTML5 影片全螢幕與彈窗承接（導回主 WebView）；麥克風／相機權限一律拒絕。 */
 class VideoChromeClient extends WebChromeClient {
 
     interface Host {
@@ -18,6 +21,25 @@ class VideoChromeClient extends WebChromeClient {
 
     VideoChromeClient(Host host) {
         this.host = host;
+    }
+
+    @Override
+    public boolean onCreateWindow(final WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+        WebView temp = new WebView(view.getContext());
+        temp.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                if (UrlPolicy.check(url) == UrlPolicy.Verdict.ALLOW) {
+                    view.loadUrl(url);
+                }
+                v.destroy();
+                return true;
+            }
+        });
+        WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+        transport.setWebView(temp);
+        resultMsg.sendToTarget();
+        return true;
     }
 
     @Override

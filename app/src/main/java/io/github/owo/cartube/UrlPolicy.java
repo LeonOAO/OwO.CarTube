@@ -8,9 +8,8 @@ import java.util.Locale;
  * 主框架導覽白名單（純 Java，可在 JVM 單元測試）。
  *
  * - 只允許 https（連接埠只能是預設或 443）。
- * - 只允許 YouTube 網域；其他一律擋下，不會轉交給其他 App。
- * - Google 登入頁單獨分類：車機內嵌 WebView 無法也不應該登入，
- *   改引導使用者到手機瀏覽器用「電視代碼」登入。
+ * - 允許 YouTube 網域與 Google 登入相關網域（accounts.google.com 等）；
+ *   其他一律擋下，不會轉交給其他 App。
  */
 public final class UrlPolicy {
 
@@ -18,7 +17,13 @@ public final class UrlPolicy {
 
     /** 允許的網域（含其子網域）。 */
     private static final String[] ALLOWED_SUFFIXES = {
-            "youtube.com", "youtu.be", "youtube-nocookie.com"
+            "youtube.com",
+            "youtu.be",
+            "youtube-nocookie.com",
+            "accounts.google.com",
+            "accounts.youtube.com",
+            "myaccount.google.com",
+            "oauth2.googleapis.com"
     };
 
     private UrlPolicy() {
@@ -55,7 +60,7 @@ public final class UrlPolicy {
             host = host.substring(0, host.length() - 1);
         }
         if (host.equals("accounts.google.com") || host.startsWith("accounts.google.")) {
-            return Verdict.BLOCK_SIGN_IN;
+            return Verdict.ALLOW;
         }
         for (String suffix : ALLOWED_SUFFIXES) {
             if (host.equals(suffix) || host.endsWith("." + suffix)) {

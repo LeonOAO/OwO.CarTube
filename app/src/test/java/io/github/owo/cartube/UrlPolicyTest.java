@@ -24,9 +24,11 @@ public class UrlPolicyTest {
     }
 
     @Test
-    public void googleSignInIsClassifiedSeparately() {
-        assertVerdict(UrlPolicy.Verdict.BLOCK_SIGN_IN, "https://accounts.google.com/signin/v2/identifier");
-        assertVerdict(UrlPolicy.Verdict.BLOCK_SIGN_IN, "https://accounts.google.com.tw/ServiceLogin");
+    public void googleSignInIsAllowed() {
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.com/signin/v2/identifier");
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.com.tw/ServiceLogin");
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.youtube.com/accounts/SetSID");
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://myaccount.google.com/");
     }
 
     @Test
@@ -62,6 +64,6 @@ public class UrlPolicyTest {
         assertVerdict(UrlPolicy.Verdict.BLOCK, "");
         assertVerdict(UrlPolicy.Verdict.BLOCK, "https://");
         assertVerdict(UrlPolicy.Verdict.BLOCK, "https://exa mple.com/");
-        assertVerdict(UrlPolicy.Verdict.BLOCK, "https://youtube.com\\@evil.com/");
+        assertVerdict(UrlPolicy.Verdict.BLOCK, "https://youtube.com\@evil.com/");
     }
 }

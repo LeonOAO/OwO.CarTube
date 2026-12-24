@@ -230,6 +230,15 @@ public class CarTubeActivity extends CarActivity {
                 scheduleBarHide();
             }
         });
+        addBarButton("隱藏", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                bar.setVisibility(View.GONE);
+                menuButton.setAlpha(0.0f);
+                uiHandler.removeCallbacks(hideBar);
+                Toast.makeText(CarTubeActivity.this, "已隱藏 ☰，再點右上角即可恢復", Toast.LENGTH_SHORT).show();
+            }
+        });
 
         FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.END);
         barParams.setMargins(dp(8), dp(80), dp(8), dp(8));
@@ -273,6 +282,9 @@ public class CarTubeActivity extends CarActivity {
     // =====================================================================
 
     private void toggleBar() {
+        if (menuButton.getAlpha() < 1.0f) {
+            menuButton.setAlpha(1.0f);
+        }
         if (bar.getVisibility() == View.VISIBLE) {
             bar.setVisibility(View.GONE);
             uiHandler.removeCallbacks(hideBar);
@@ -307,8 +319,16 @@ public class CarTubeActivity extends CarActivity {
         @Override
         public void onBlocked(UrlPolicy.Verdict verdict, String url) {
             Log.i(TAG, "blocked navigation: " + verdict);   // 不記錄完整網址，避免把瀏覽內容寫進 log
-            String message = verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN ? Texts.TOAST_SIGN_IN : Texts.TOAST_BLOCKED;
+            String host = "";
+            try {
+                java.net.URI u = new java.net.URI(url);
+                host = (u.getHost() != null ? u.getHost() : u.getScheme());
+            } catch (Exception ignored) {
+            }
+            String message = (verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN ? Texts.TOAST_SIGN_IN : Texts.TOAST_BLOCKED)
+                    + (host != null && !host.isEmpty() ? " (" + host + ")" : "");
             CarToast.makeText(CarTubeActivity.this, message, Toast.LENGTH_LONG).show();
+            Toast.makeText(CarTubeActivity.this, message, Toast.LENGTH_LONG).show();
         }
 
         @Override
