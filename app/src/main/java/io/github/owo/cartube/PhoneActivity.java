@@ -7,7 +7,10 @@ import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -47,6 +50,7 @@ public class PhoneActivity extends Activity {
     private WebView webView;
     private FrameLayout webFrame;
     private boolean desktopUa = true;
+    private GestureDetector tvSwipeDetector;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -213,6 +217,9 @@ public class PhoneActivity extends Activity {
         final WebView view = new WebView(this);
         WebConfig.apply(view, desktopUa);
         roundCorners(view, dp(14));
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(true);
+        setupTvSwipeToDpad(view);
         view.setWebViewClient(new GuardedWebViewClient(new GuardedWebViewClient.Listener() {
             @Override
             public void onBlocked(UrlPolicy.Verdict verdict, String url) {
@@ -414,5 +421,59 @@ public class PhoneActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, height);
         params.topMargin = dp(topDp);
         return params;
+    }
+
+    /** TV 版不支援觸控捲動：將手指滑動轉譯為 D-pad 方向鍵事件，點擊事件仍交由 WebView 處理。 */
+    private void setupTvSwipeToDpad(final WebView target) {
+        final int minDistancePx = dp(48);   // 超過 48dp 才算滑動，避免誤觸點擊
+        final int minVelocityPx = dp(80);   // 避免極慢速拖曳誤判
+
+        tvSwipeDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDown(MotionEvent e) {
+                return false;   // 回傳 false 讓一般點擊事件繼續傳給 WebView
+            }
+
+            @Override
+            public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
+                if (e1 == null || e2 == null || !WebConfig.isTvUserAgent(target)) {
+                    return false;
+                }
+                float dx = e2.getX() - e1.getX();
+                float dy = e2.getY() - e1.getY();
+
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    if (Math.abs(dx) > minDistancePx && Math.abs(velocityX) > minVelocityPx) {
+                        // 手指往左滑 -> 右移焦點；往右滑 -> 左移焦點
+                        dispatchDpadKey(target, dx < 0 ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT);
+                        return true;
+                    }
+                } else {
+                    if (Math.abs(dy) > minDistancePx && Math.abs(velocityY) > minVelocityPx) {
+                        // 手指往上滑 -> 下移焦點；往下滑 -> 上移焦點
+                        dispatchDpadKey(target, dy < 0 ? KeyEvent.KEYCODE_DPAD_DOWN : KeyEvent.KEYCODE_DPAD_UP);
+                        return true;
+                    }
+                }
+                return false;
+            }
+        });
+
+        target.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (WebConfig.isTvUserAgent(target) && tvSwipeDetector != null) {
+                    tvSwipeDetector.onTouchEvent(event);
+                }
+                // 一律回傳 false，確保點擊影片、暫停／播放等觸控操作正常運作
+                return false;
+            }
+        });
+    }
+
+    private void dispatchDpadKey(WebView target, int keyCode) {
+        target.requestFocus();
+        target.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
+        target.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, keyCode));
     }
 }
