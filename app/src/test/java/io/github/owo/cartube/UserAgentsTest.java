@@ -53,6 +53,15 @@ public class UserAgentsTest {
     }
 
     @Test
+    public void tvUserAgentLooksLikeALeanbackClientAndLeaksNothing() {
+        assertTrue(UserAgents.TV.startsWith("Mozilla/5.0 (PS4; Leanback Shell)"));
+        assertTrue(UserAgents.TV.contains("Cobalt/"));
+        assertFalse(UserAgents.TV.contains("Android"));   // 不外洩手機系統
+        assertFalse(UserAgents.TV.contains("wv"));
+        assertFalse(UserAgents.TV.contains("Pixel"));     // 不外洩機型
+    }
+
+    @Test
     public void unknownUaIsReturnedUnchanged() {
         assertEquals("SomethingElse/1.0", UserAgents.desktop("SomethingElse/1.0"));
         assertNull(UserAgents.desktop(null));

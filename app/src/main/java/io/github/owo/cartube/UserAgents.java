@@ -13,6 +13,18 @@ public final class UserAgents {
 
     private static final Pattern CHROME_VERSION = Pattern.compile("Chrome/(\\d+(?:\\.\\d+){0,3})");
 
+    /**
+     * 電視／主機型態的 UA，只用在載入 YouTube TV 版（youtube.com/tv）。
+     *
+     * 為什麼需要：YouTube 的電視介面只提供給電視與主機的 App；偵測到一般瀏覽器會把
+     * youtube.com/tv 導回 youtube.com。
+     *
+     * 來源（二手，未在實機驗證）：Linux Addicts〈How to watch YouTube TV (Leanback) in your web
+     * browser〉列出此字串，並說明取自 VacuumTube；字串格式是 PS4 YouTube 應用程式的 Cobalt UA。
+     * 這個字串日後可能被 YouTube 調整而失效，所以集中放在這一個常數，要換只改這裡。
+     */
+    public static final String TV = "Mozilla/5.0 (PS4; Leanback Shell) Cobalt/26.lts.0-qa; compatible;";
+
     /** 系統 WebView UA 裡的 "; wv" 標記（例如 "...; Pixel 8 Build/XXX; wv)"）。 */
     private static final Pattern WEBVIEW_MARKER = Pattern.compile(";\\s*wv\\b");
 

@@ -219,7 +219,7 @@ public class PhoneActivity extends Activity {
     private void loadInPhone(String url) {
         webFrame.setVisibility(View.VISIBLE);
         webView.setVisibility(View.VISIBLE);
-        webView.loadUrl(url);
+        WebConfig.loadUrl(webView, url, desktopUa);
     }
 
     private void openInBrowser(String url) {

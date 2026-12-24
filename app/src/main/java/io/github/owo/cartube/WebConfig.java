@@ -58,6 +58,24 @@ final class WebConfig {
         }
     }
 
+    /**
+     * 載入網址並選好 UA：載入 TV 版時使用電視型態 UA；其他網址依使用者選的模式
+     * （桌面 UA／手機 UA）。UA 是整個 WebView 共用的，所以每次載入前都要先設定。
+     */
+    static void loadUrl(WebView webView, String url, boolean desktopUa) {
+        if (URL_TV.equals(url)) {
+            webView.getSettings().setUserAgentString(UserAgents.TV);
+        } else {
+            setUserAgentMode(webView, desktopUa);
+        }
+        webView.loadUrl(url);
+    }
+
+    /** 目前這個 WebView 是否正以電視型態 UA 運作（用來避免切換桌面／手機 UA 時把 TV 版切壞）。 */
+    static boolean isTvUserAgent(WebView webView) {
+        return UserAgents.TV.equals(webView.getSettings().getUserAgentString());
+    }
+
     /** 清除登入：Cookie、網站儲存、快取與表單資料。 */
     static void clearLoginData(WebView... views) {
         final CookieManager cookies = CookieManager.getInstance();

@@ -224,9 +224,12 @@ public class CarTubeActivity extends CarActivity {
             public void onClick(View v) {
                 desktopUa = !desktopUa;
                 prefs.edit().putBoolean(WebConfig.KEY_DESKTOP_UA, desktopUa).apply();
-                WebConfig.setUserAgentMode(webView, desktopUa);
                 uaButton.setText(desktopUa ? Texts.UA_DESKTOP : Texts.UA_MOBILE);
-                webView.reload();
+                // TV 版正在使用電視型態 UA：只記住選擇，不重設 UA、不重新載入（否則會被導回 youtube.com）
+                if (!WebConfig.isTvUserAgent(webView)) {
+                    WebConfig.setUserAgentMode(webView, desktopUa);
+                    webView.reload();
+                }
                 scheduleBarHide();
             }
         });
@@ -307,7 +310,7 @@ public class CarTubeActivity extends CarActivity {
 
     private void load(String url) {
         pageRequested = true;
-        webView.loadUrl(url);
+        WebConfig.loadUrl(webView, url, desktopUa);
         scheduleBarHide();
     }
 
