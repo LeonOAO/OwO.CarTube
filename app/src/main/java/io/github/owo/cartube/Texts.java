@@ -36,11 +36,16 @@ final class Texts {
     static final String PHONE_LOGOUT_DONE = "已清除 Cookie 與網站資料";
     static final String PHONE_NO_BROWSER = "找不到可開啟網址的瀏覽器";
 
-    static final String PHONE_SAFETY_TITLE = "安全與隱私";
+    static final String PHONE_SAFETY_TITLE = "免責聲明";
     static final String PHONE_SAFETY_BODY =
-            "• 只有 INTERNET 權限；沒有 Firebase、Realm、推播、廣告 ID、定位或電話權限。\n"
-                    + "• 已停用車機感測器檢查。\n"
-                    + "• 只允許 YouTube 網域，其他網址一律阻擋。\n"
-                    + "• Google 官方的 Android Auto 目前不開放第三方影片 App，"
-                    + "本 App 屬非官方作法，可能因 Android Auto 更新而失效。";
+            "• 本 App 為個人自行開發的非官方工具，與 Google、YouTube、Android Auto 無關，"
+                    + "也未獲其授權或背書；YouTube 為 Google 的商標。\n"
+                    + "• 本 App 不會偵測車輛是否行駛，也不會自動停止播放。請只在停車時使用；"
+                    + "行駛中操作所造成的任何事故、傷害或罰則，由使用者自行負責。\n"
+                    + "• 使用 YouTube 須遵守其服務條款。以非官方方式存取可能違反條款，"
+                    + "並可能導致帳號受到限制，風險由使用者自行承擔。\n"
+                    + "• Google 官方的 Android Auto 目前不開放第三方影片 App；"
+                    + "本 App 可能因 Android Auto、Google Play 服務或 YouTube 更新而隨時失效，不保證能持續使用。\n"
+                    + "• 本 App 依「現狀」提供，不附帶任何明示或默示的保證；"
+                    + "對於使用或無法使用本 App 所造成的任何損失，作者不負任何責任。";
 }

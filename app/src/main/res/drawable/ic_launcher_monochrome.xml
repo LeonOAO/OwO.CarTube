@@ -4,9 +4,19 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 單色剪影：圓角框 + 挖空三角形（evenOdd）-->
+    <!-- 單色剪影：播放鍵（三角形挖空）、車身（車窗挖空）、車輪 -->
     <path
         android:fillColor="#FF000000"
         android:fillType="evenOdd"
-        android:pathData="M38,36H70A10,10 0 0 1 80,46V60A10,10 0 0 1 70,70H38A10,10 0 0 1 28,60V46A10,10 0 0 1 38,36ZM47,44L66,53L47,62Z" />
+        android:pathData="M40,30H68A9,9 0 0 1 77,39V51A9,9 0 0 1 68,60H40A9,9 0 0 1 31,51V39A9,9 0 0 1 40,30ZM46.85,34.8L64.7,45L46.85,55.2Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M37,80H71A3,3 0 0 0 74,77V74A3,3 0 0 0 71,71H69L65.5,65H42.5L39,71H37A3,3 0 0 0 34,74V77A3,3 0 0 0 37,80ZM44,70H64L61.5,66.2H46.5Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M40.3,80a4.2,4.2 0 1 0 8.4,0a4.2,4.2 0 1 0 -8.4,0z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M59.3,80a4.2,4.2 0 1 0 8.4,0a4.2,4.2 0 1 0 -8.4,0z" />
 </vector>

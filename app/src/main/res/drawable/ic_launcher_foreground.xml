@@ -4,14 +4,37 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 播放鍵：下方一層深紅做出立體感 -->
+    <!-- 播放鍵：下方一層深紅做出立體感；三角形尺寸見 make_icon_d.py 的 TRI_S -->
+    <!-- 播放鍵陰影 -->
     <path
         android:fillColor="#B3261E"
-        android:pathData="M38,39H70A10,10 0 0 1 80,49V63A10,10 0 0 1 70,73H38A10,10 0 0 1 28,63V49A10,10 0 0 1 38,39Z" />
+        android:pathData="M40,33H68A9,9 0 0 1 77,42V54A9,9 0 0 1 68,63H40A9,9 0 0 1 31,54V42A9,9 0 0 1 40,33Z" />
+    <!-- 播放鍵 -->
     <path
         android:fillColor="#E53935"
-        android:pathData="M38,36H70A10,10 0 0 1 80,46V60A10,10 0 0 1 70,70H38A10,10 0 0 1 28,60V46A10,10 0 0 1 38,36Z" />
+        android:pathData="M40,30H68A9,9 0 0 1 77,39V51A9,9 0 0 1 68,60H40A9,9 0 0 1 31,51V39A9,9 0 0 1 40,30Z" />
+    <!-- 播放三角 -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M47,44L66,53L47,62Z" />
+        android:pathData="M46.85,34.8L64.7,45L46.85,55.2Z" />
+    <!-- 車身 -->
+    <path
+        android:fillColor="#6B4226"
+        android:pathData="M37,80H71A3,3 0 0 0 74,77V74A3,3 0 0 0 71,71H69L65.5,65H42.5L39,71H37A3,3 0 0 0 34,74V77A3,3 0 0 0 37,80Z" />
+    <!-- 車窗 -->
+    <path
+        android:fillColor="#FFF3DC"
+        android:pathData="M44,70H64L61.5,66.2H46.5Z" />
+    <!-- 前輪 -->
+    <path
+        android:fillColor="#6B4226"
+        android:strokeColor="#FFF3DC"
+        android:strokeWidth="1.6"
+        android:pathData="M40.3,80a4.2,4.2 0 1 0 8.4,0a4.2,4.2 0 1 0 -8.4,0z" />
+    <!-- 後輪 -->
+    <path
+        android:fillColor="#6B4226"
+        android:strokeColor="#FFF3DC"
+        android:strokeWidth="1.6"
+        android:pathData="M59.3,80a4.2,4.2 0 1 0 8.4,0a4.2,4.2 0 1 0 -8.4,0z" />
 </vector>

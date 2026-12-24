@@ -124,7 +124,7 @@ public class PhoneActivity extends Activity {
                     }
                 }), params(MATCH, dp(52), 14));
 
-        // ---- 安全與隱私 ----
+        // ---- 免責聲明 ----
         LinearLayout safety = panel();
         safety.addView(titleRow(EMOJI_LOCK, Texts.PHONE_SAFETY_TITLE, EMOJI_CUPCAKE));
         safety.addView(noteBox(Texts.PHONE_SAFETY_BODY), params(MATCH, WRAP, 12));
