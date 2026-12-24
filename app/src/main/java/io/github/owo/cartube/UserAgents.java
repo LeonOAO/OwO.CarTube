@@ -13,7 +13,21 @@ public final class UserAgents {
 
     private static final Pattern CHROME_VERSION = Pattern.compile("Chrome/(\\d+(?:\\.\\d+){0,3})");
 
+    /** 系統 WebView UA 裡的 "; wv" 標記（例如 "...; Pixel 8 Build/XXX; wv)"）。 */
+    private static final Pattern WEBVIEW_MARKER = Pattern.compile(";\\s*wv\\b");
+
     private UserAgents() {
+    }
+
+    /**
+     * 只移除 UA 裡的 "; wv" 標記，其餘內容一律保留（Version/4.0、Mobile、機型等都不動）。
+     * 沒有標記或輸入為 null 時原樣回傳。
+     */
+    public static String stripWebViewMarker(String ua) {
+        if (ua == null) {
+            return null;
+        }
+        return WEBVIEW_MARKER.matcher(ua).replaceAll("");
     }
 
     /** 找不到 Chrome 版本時原樣回傳，不猜測。 */

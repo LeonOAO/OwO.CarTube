@@ -26,6 +26,8 @@ class VideoChromeClient extends WebChromeClient {
     @Override
     public boolean onCreateWindow(final WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
         WebView temp = new WebView(view.getContext());
+        // 彈出視窗的暫時 WebView 沒有經過 WebConfig，沿用主 WebView 已處理過的 UA（不含 "; wv"）
+        temp.getSettings().setUserAgentString(view.getSettings().getUserAgentString());
         temp.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
