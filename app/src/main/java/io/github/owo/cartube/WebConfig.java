@@ -50,6 +50,11 @@ final class WebConfig {
         if (desktopUa) {
             s.setUserAgentString(UserAgents.desktop(systemDefault));
         }
+        // Remove only the WebView marker; preserve every other User-Agent token.
+        String currentUa = s.getUserAgentString();
+        if (currentUa != null && currentUa.contains("; wv")) {
+            s.setUserAgentString(currentUa.replace("; wv", ""));
+        }
     }
 
     /** 清除登入：Cookie、網站儲存、快取與表單資料。 */
