@@ -22,9 +22,8 @@ final class Texts {
     static final String TOAST_RENDERER = "網頁程序已重啟";
 
     // ---- 手機端 ----
-    static final String PHONE_SUBTITLE = "在 Android Auto 看 YouTube｜無遙測、無分析、無廣告 SDK";
 
-    static final String PHONE_LOGIN_TITLE = "① 登入 YouTube（電視代碼）";
+    static final String PHONE_LOGIN_TITLE = "登入 YouTube（電視代碼）";
     static final String PHONE_LOGIN_BODY =
             "Google 不允許在內嵌 WebView 輸入帳密，所以改用 YouTube 的電視代碼登入：\n"
                     + "1. 按「載入 TV 版」，在畫面的選單選「登入」，會出現一組代碼。\n"

@@ -61,12 +61,10 @@ public class PhoneActivity extends Activity {
         column.setPadding(dp(18), dp(18), dp(18), dp(28));
         scroll.addView(column, new ViewGroup.LayoutParams(MATCH, WRAP));
 
-        // ---- 標題列：圖示 + App 名稱 + 副標題 ----
+        // ---- 標題列：圖示 + App 名稱 ----
         column.addView(buildHeader());
-        TextView subtitle = text(Texts.PHONE_SUBTITLE, 13, getColor(R.color.text_muted), false);
-        column.addView(subtitle, params(MATCH, WRAP, 8));
 
-        // ---- ① 登入 ----
+        // ---- 登入 ----
         LinearLayout login = panel();
         login.addView(titleRow(EMOJI_STRAWBERRY, Texts.PHONE_LOGIN_TITLE, EMOJI_CAKE));
         login.addView(noteBox(Texts.PHONE_LOGIN_BODY), params(MATCH, WRAP, 12));
@@ -116,7 +114,7 @@ public class PhoneActivity extends Activity {
         login.addView(webFrame, params(MATCH, WRAP, 12));
         column.addView(login, params(MATCH, WRAP, 14));
 
-        // ---- ② 登出 ----
+        // ---- 登出 ----
         column.addView(pill(Texts.PHONE_BTN_LOGOUT, R.drawable.btn_danger, getColor(R.color.danger),
                 new View.OnClickListener() {
                     @Override
@@ -126,7 +124,7 @@ public class PhoneActivity extends Activity {
                     }
                 }), params(MATCH, dp(52), 14));
 
-        // ---- ③ 安全與隱私 ----
+        // ---- 安全與隱私 ----
         LinearLayout safety = panel();
         safety.addView(titleRow(EMOJI_LOCK, Texts.PHONE_SAFETY_TITLE, EMOJI_CUPCAKE));
         safety.addView(noteBox(Texts.PHONE_SAFETY_BODY), params(MATCH, WRAP, 12));
