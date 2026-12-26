@@ -14,9 +14,6 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowManager;
-import android.os.Build;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.widget.Button;
@@ -78,25 +75,6 @@ public class CarTubeActivity extends CarActivity {
         uiHandler = new Handler(Looper.getMainLooper());
         prefs = getSharedPreferences(WebConfig.PREFS, MODE_PRIVATE);
         desktopUa = prefs.getBoolean(WebConfig.KEY_DESKTOP_UA, false);
-
-        Window window = getWindow();
-        if (window != null) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
-            if (Build.VERSION.SDK_INT >= 28) {
-                WindowManager.LayoutParams lp = window.getAttributes();
-                lp.layoutInDisplayCutoutMode =
-                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-                window.setAttributes(lp);
-            }
-            View decor = window.getDecorView();
-            if (decor != null) {
-                decor.setSystemUiVisibility(
-                        View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                );
-            }
-        }
 
         buildUi();
         setContentView(root);
@@ -234,7 +212,7 @@ public class CarTubeActivity extends CarActivity {
         addBarButton("電視模式", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                load(WebConfig.URL_WEB);
+                load(WebConfig.URL_TV);
             }
         });
         addBarButton(Texts.BAR_RELOAD, new View.OnClickListener() {
@@ -341,7 +319,7 @@ public class CarTubeActivity extends CarActivity {
 
     private void ensureLoaded() {
         if (webView != null && !pageRequested) {
-            load(WebConfig.URL_TV);
+            load(WebConfig.URL_WEB);
         }
     }
 
