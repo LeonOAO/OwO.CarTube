@@ -77,7 +77,7 @@ public class CarTubeActivity extends CarActivity {
         setIgnoreConfigChanges(ActivityInfo.CONFIG_UI_MODE);   // 日夜模式切換時不要重建 Activity
         uiHandler = new Handler(Looper.getMainLooper());
         prefs = getSharedPreferences(WebConfig.PREFS, MODE_PRIVATE);
-        desktopUa = prefs.getBoolean(WebConfig.KEY_DESKTOP_UA, true);
+        desktopUa = prefs.getBoolean(WebConfig.KEY_DESKTOP_UA, false);
 
         Window window = getWindow();
         if (window != null) {
@@ -234,7 +234,7 @@ public class CarTubeActivity extends CarActivity {
         addBarButton("電視模式", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                load(WebConfig.URL_TV);
+                load(WebConfig.URL_WEB);
             }
         });
         addBarButton(Texts.BAR_RELOAD, new View.OnClickListener() {
