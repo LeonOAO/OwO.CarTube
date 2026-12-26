@@ -14,11 +14,15 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.os.Build;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Toast;
 
 import com.google.android.apps.auto.sdk.CarActivity;
@@ -45,6 +49,7 @@ public class CarTubeActivity extends CarActivity {
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private Button menuButton;
+    private ScrollView barScroll;
     private LinearLayout bar;
     private Button uaButton;
 
@@ -58,7 +63,7 @@ public class CarTubeActivity extends CarActivity {
     private final Runnable hideBar = new Runnable() {
         @Override
         public void run() {
-            bar.setVisibility(View.GONE);
+            if (barScroll != null) barScroll.setVisibility(View.GONE);
         }
     };
 
@@ -74,8 +79,35 @@ public class CarTubeActivity extends CarActivity {
         prefs = getSharedPreferences(WebConfig.PREFS, MODE_PRIVATE);
         desktopUa = prefs.getBoolean(WebConfig.KEY_DESKTOP_UA, true);
 
+        Window window = getWindow();
+        if (window != null) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+            if (Build.VERSION.SDK_INT >= 28) {
+                WindowManager.LayoutParams lp = window.getAttributes();
+                lp.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                window.setAttributes(lp);
+            }
+            View decor = window.getDecorView();
+            if (decor != null) {
+                decor.setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                );
+            }
+        }
+
         buildUi();
         setContentView(root);
+
+        // 確保根容器與 WebView 不套用系統邊距（不裁切影片，只移除左右保留黑邊）
+        root.setFitsSystemWindows(false);
+        root.setPadding(0, 0, 0, 0);
+        if (webView != null) {
+            webView.setFitsSystemWindows(false);
+            webView.setPadding(0, 0, 0, 0);
+        }
 
         StatusBarController statusBar = getCarUiController().getStatusBarController();
         statusBar.hideAppHeader();
@@ -98,7 +130,7 @@ public class CarTubeActivity extends CarActivity {
     public void onStop() {
         uiHandler.removeCallbacksAndMessages(null);
         if (bar != null) {
-            bar.setVisibility(View.GONE);
+            if (barScroll != null) barScroll.setVisibility(View.GONE);
         }
         // 移除 webView.onPause()，避免車機切換倒車顯影（R 檔）時中斷背景音訊與影片播放
         super.onStop();
@@ -191,9 +223,7 @@ public class CarTubeActivity extends CarActivity {
         bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(8), dp(8), dp(8), dp(8));
-        bar.setBackground(roundedBackground(0xE6202830, dp(14)));
-        bar.setVisibility(View.GONE);
+        bar.setPadding(dp(6), dp(6), dp(6), dp(6));
 
         addBarButton("瀏覽器模式", new View.OnClickListener() {
             @Override
@@ -235,35 +265,30 @@ public class CarTubeActivity extends CarActivity {
                 scheduleBarHide();
             }
         });
-        addBarButton("視窗解析度", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String msg = "實際視窗：" + root.getWidth() + " x " + root.getHeight();
-                Log.i(TAG, msg);
-                CarToast.makeText(CarTubeActivity.this, msg, Toast.LENGTH_LONG).show();
-                scheduleBarHide();
-            }
-        });
         addBarButton("隱藏選單", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                bar.setVisibility(View.GONE);
+                if (barScroll != null) barScroll.setVisibility(View.GONE);
                 menuButton.setAlpha(0.0f);
                 uiHandler.removeCallbacks(hideBar);
                 Toast.makeText(CarTubeActivity.this, "已隱藏 ☰，再點右上角即可恢復", Toast.LENGTH_SHORT).show();
             }
         });
 
+        barScroll = new ScrollView(this);
+        barScroll.setBackground(roundedBackground(0xE6202830, dp(14)));
+        barScroll.setVisibility(View.GONE);
+        barScroll.addView(bar, new ViewGroup.LayoutParams(WRAP, WRAP));
         FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.END);
-        barParams.setMargins(dp(8), dp(80), dp(8), dp(8));
-        root.addView(bar, barParams);
+        barParams.setMargins(dp(8), dp(64), dp(8), dp(8));
+        root.addView(barScroll, barParams);
     }
 
     private Button addBarButton(String text, View.OnClickListener onClick) {
         Button button = makeButton(text);
         button.setOnClickListener(onClick);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH, dp(52));
-        params.setMargins(0, dp(4), 0, dp(4));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH, dp(40));
+        params.setMargins(0, dp(2), 0, dp(2));
         bar.addView(button, params);
         return button;
     }
@@ -272,11 +297,12 @@ public class CarTubeActivity extends CarActivity {
         Button button = new Button(this);
         button.setText(text);
         button.setTextColor(Color.WHITE);
-        button.setTextSize(16);
+        button.setTextSize(14);
         button.setAllCaps(false);
-        button.setBackground(roundedBackground(0xCC2B3642, dp(12)));
-        button.setMinWidth(dp(56));
-        button.setMinHeight(dp(56));
+        button.setBackground(roundedBackground(0xCC2B3642, dp(10)));
+        button.setMinWidth(dp(48));
+        button.setMinHeight(dp(40));
+        button.setPadding(dp(10), 0, dp(10), 0);
         return button;
     }
 
@@ -299,11 +325,11 @@ public class CarTubeActivity extends CarActivity {
         if (menuButton.getAlpha() < 1.0f) {
             menuButton.setAlpha(1.0f);
         }
-        if (bar.getVisibility() == View.VISIBLE) {
-            bar.setVisibility(View.GONE);
+        if (barScroll.getVisibility() == View.VISIBLE) {
+            if (barScroll != null) barScroll.setVisibility(View.GONE);
             uiHandler.removeCallbacks(hideBar);
         } else {
-            bar.setVisibility(View.VISIBLE);
+            barScroll.setVisibility(View.VISIBLE);
             scheduleBarHide();
         }
     }
