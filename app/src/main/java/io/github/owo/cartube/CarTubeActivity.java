@@ -13,6 +13,7 @@ import android.view.GestureDetector;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
@@ -29,7 +30,7 @@ import com.google.android.apps.auto.sdk.StatusBarController;
 /**
  * 車機端畫面（投影到 Android Auto 的 Activity）。
  *
- * 畫面由下到上：WebView → 全螢幕影片層 → ☰ 按鈕與工具列。
+ * 畫面由下到上：WebView → 全螢幕影片層 → 可拖曳 ☰ 按鈕與工具列。
  * 不使用車機感測器檢查、不使用 Fragment、不使用 Support Library。
  */
 public class CarTubeActivity extends CarActivity {
@@ -38,6 +39,21 @@ public class CarTubeActivity extends CarActivity {
     private static final long BAR_AUTO_HIDE_MS = 6000L;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+
+    private static final String KEY_MENU_X = "menu_btn_x";
+    private static final String KEY_MENU_Y = "menu_btn_y";
+    private static final String KEY_VIDEO_COVER = "video_cover_enabled";
+
+    private static final String JS_ENABLE_COVER =
+            "(() => {"
+            + "let s = document.getElementById('owo-cover-style');"
+            + "if (!s) { s = document.createElement('style'); s.id = 'owo-cover-style'; document.head.appendChild(s); }"
+            + "s.textContent = 'video, .html5-video-player, .html5-video-container {"
+            + "width: 100vw !important; height: 100vh !important; left: 0 !important; top: 0 !important; object-fit: cover !important; }';"
+            + "})();";
+
+    private static final String JS_DISABLE_COVER =
+            "(() => { const el = document.getElementById('owo-cover-style'); if (el) el.remove(); })();";
 
     // ---- 介面元件 ----
     private FrameLayout root;
@@ -49,12 +65,14 @@ public class CarTubeActivity extends CarActivity {
     private ScrollView barScroll;
     private LinearLayout bar;
     private Button uaButton;
+    private Button coverButton;
 
     // ---- 狀態 ----
     private Handler uiHandler;
     private SharedPreferences prefs;
     private boolean pageRequested;
     private boolean desktopUa;
+    private boolean videoCover;
     private GestureDetector tvSwipeDetector;
 
     private final Runnable hideBar = new Runnable() {
@@ -75,11 +93,12 @@ public class CarTubeActivity extends CarActivity {
         uiHandler = new Handler(Looper.getMainLooper());
         prefs = getSharedPreferences(WebConfig.PREFS, MODE_PRIVATE);
         desktopUa = prefs.getBoolean(WebConfig.KEY_DESKTOP_UA, false);
+        videoCover = prefs.getBoolean(KEY_VIDEO_COVER, false);
 
         buildUi();
         setContentView(root);
 
-        // 確保根容器與 WebView 不套用系統邊距（不裁切影片，只移除左右保留黑邊）
+        // 確保根容器與 WebView 不套用系統邊距
         root.setFitsSystemWindows(false);
         root.setPadding(0, 0, 0, 0);
         if (webView != null) {
@@ -100,6 +119,7 @@ public class CarTubeActivity extends CarActivity {
         if (webView != null) {
             webView.onResume();
             ensureLoaded();
+            applyVideoCoverState();
             webView.requestFocus();
         }
     }
@@ -190,13 +210,22 @@ public class CarTubeActivity extends CarActivity {
         menuButton = makeButton(Texts.MENU_BUTTON);
         FrameLayout.LayoutParams menuParams = new FrameLayout.LayoutParams(dp(64), dp(64), Gravity.TOP | Gravity.END);
         menuParams.setMargins(dp(8), dp(8), dp(8), dp(8));
-        menuButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                toggleBar();
-            }
-        });
         root.addView(menuButton, menuParams);
+        setupDraggableMenuButton();
+
+        // 若有記憶上次拖曳的位置，等排版完成後套用並限制在螢幕邊界內
+        if (prefs.contains(KEY_MENU_X) && prefs.contains(KEY_MENU_Y)) {
+            final float savedX = prefs.getFloat(KEY_MENU_X, 0f);
+            final float savedY = prefs.getFloat(KEY_MENU_Y, 0f);
+            root.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (root == null || menuButton == null) return;
+                    menuButton.setX(clampX(savedX));
+                    menuButton.setY(clampY(savedY));
+                }
+            });
+        }
 
         bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
@@ -215,10 +244,33 @@ public class CarTubeActivity extends CarActivity {
                 load(WebConfig.URL_TV);
             }
         });
+        coverButton = addBarButton(videoCover ? "影片：滿版" : "影片：原比例", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                videoCover = !videoCover;
+                prefs.edit().putBoolean(KEY_VIDEO_COVER, videoCover).apply();
+                coverButton.setText(videoCover ? "影片：滿版" : "影片：原比例");
+                applyVideoCoverState();
+                Toast.makeText(
+                        CarTubeActivity.this,
+                        videoCover ? "已開啟影片滿版（object-fit: cover）" : "已恢復影片原比例",
+                        Toast.LENGTH_SHORT
+                ).show();
+                scheduleBarHide();
+            }
+        });
         addBarButton(Texts.BAR_RELOAD, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 webView.reload();
+                if (videoCover) {
+                    uiHandler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            applyVideoCoverState();
+                        }
+                    }, 1200L);
+                }
                 scheduleBarHide();
             }
         });
@@ -249,7 +301,7 @@ public class CarTubeActivity extends CarActivity {
                 if (barScroll != null) barScroll.setVisibility(View.GONE);
                 menuButton.setAlpha(0.0f);
                 uiHandler.removeCallbacks(hideBar);
-                Toast.makeText(CarTubeActivity.this, "已隱藏 ☰，再點右上角即可恢復", Toast.LENGTH_SHORT).show();
+                Toast.makeText(CarTubeActivity.this, "已隱藏 ☰，再點原位置即可恢復", Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -257,9 +309,129 @@ public class CarTubeActivity extends CarActivity {
         barScroll.setBackground(roundedBackground(0xE6202830, dp(14)));
         barScroll.setVisibility(View.GONE);
         barScroll.addView(bar, new ViewGroup.LayoutParams(WRAP, WRAP));
-        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.END);
-        barParams.setMargins(dp(8), dp(64), dp(8), dp(8));
+        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.START);
         root.addView(barScroll, barParams);
+    }
+
+    /** 注入或移除影片滿版 CSS（object-fit: cover），吃掉左右黑邊。 */
+    private void applyVideoCoverState() {
+        if (webView == null) {
+            return;
+        }
+        String js = videoCover ? JS_ENABLE_COVER : JS_DISABLE_COVER;
+        webView.evaluateJavascript(js, null);
+    }
+
+    /** 讓 ☰ 按鈕可自由拖曳並記憶位置，原地輕點則展開／收合選單。 */
+    private void setupDraggableMenuButton() {
+        final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+        menuButton.setOnTouchListener(new View.OnTouchListener() {
+            private float downRawX;
+            private float downRawY;
+            private float startX;
+            private float startY;
+            private boolean dragging;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downRawX = event.getRawX();
+                        downRawY = event.getRawY();
+                        startX = v.getX();
+                        startY = v.getY();
+                        dragging = false;
+                        return true;
+
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = event.getRawX() - downRawX;
+                        float dy = event.getRawY() - downRawY;
+                        if (!dragging && Math.hypot(dx, dy) > touchSlop) {
+                            dragging = true;
+                            if (barScroll != null && barScroll.getVisibility() == View.VISIBLE) {
+                                barScroll.setVisibility(View.GONE);
+                                uiHandler.removeCallbacks(hideBar);
+                            }
+                        }
+                        if (dragging) {
+                            v.setX(clampX(startX + dx));
+                            v.setY(clampY(startY + dy));
+                        }
+                        return true;
+                    }
+
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        if (dragging) {
+                            prefs.edit()
+                                    .putFloat(KEY_MENU_X, v.getX())
+                                    .putFloat(KEY_MENU_Y, v.getY())
+                                    .apply();
+                        } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                            toggleBar();
+                        }
+                        return true;
+
+                    default:
+                        return false;
+                }
+            }
+        });
+    }
+
+    private float clampX(float x) {
+        int maxX = Math.max(0, root.getWidth() - menuButton.getWidth());
+        return Math.max(0f, Math.min(x, maxX));
+    }
+
+    private float clampY(float y) {
+        int maxY = Math.max(0, root.getHeight() - menuButton.getHeight());
+        return Math.max(0f, Math.min(y, maxY));
+    }
+
+    /** 依 ☰ 當下位置自動將展開選單貼齊安全方向（避免超出螢幕）。 */
+    private void positionBarNearMenuButton() {
+        if (root == null || menuButton == null || barScroll == null) {
+            return;
+        }
+        barScroll.post(new Runnable() {
+            @Override
+            public void run() {
+                int rootW = root.getWidth();
+                int rootH = root.getHeight();
+                int barW = barScroll.getWidth();
+                int barH = barScroll.getHeight();
+                int gap = dp(6);
+
+                float btnX = menuButton.getX();
+                float btnY = menuButton.getY();
+                int btnW = menuButton.getWidth();
+                int btnH = menuButton.getHeight();
+
+                float targetX;
+                if (btnX + btnW / 2f > rootW / 2f) {
+                    // 按鈕在右半邊：選單右緣對齊按鈕右緣
+                    targetX = btnX + btnW - barW;
+                } else {
+                    // 按鈕在左半邊：選單左緣對齊按鈕左緣
+                    targetX = btnX;
+                }
+
+                float targetY;
+                if (btnY + btnH + gap + barH <= rootH) {
+                    // 下方空間夠：往下方展開
+                    targetY = btnY + btnH + gap;
+                } else {
+                    // 下方空間不夠：改往上方展開
+                    targetY = btnY - barH - gap;
+                }
+
+                float maxX = Math.max(0f, rootW - barW);
+                float maxY = Math.max(0f, rootH - barH);
+                barScroll.setX(Math.max(0f, Math.min(targetX, maxX)));
+                barScroll.setY(Math.max(0f, Math.min(targetY, maxY)));
+            }
+        });
     }
 
     private Button addBarButton(String text, View.OnClickListener onClick) {
@@ -308,6 +480,7 @@ public class CarTubeActivity extends CarActivity {
             uiHandler.removeCallbacks(hideBar);
         } else {
             barScroll.setVisibility(View.VISIBLE);
+            positionBarNearMenuButton();
             scheduleBarHide();
         }
     }
@@ -326,6 +499,14 @@ public class CarTubeActivity extends CarActivity {
     private void load(String url) {
         pageRequested = true;
         WebConfig.loadUrl(webView, url, desktopUa);
+        if (videoCover) {
+            uiHandler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    applyVideoCoverState();
+                }
+            }, 1500L);
+        }
         scheduleBarHide();
     }
 
@@ -369,6 +550,7 @@ public class CarTubeActivity extends CarActivity {
             customViewCallback = callback;
             fullscreenHost.addView(view, new FrameLayout.LayoutParams(MATCH, MATCH));
             fullscreenHost.setVisibility(View.VISIBLE);
+            applyVideoCoverState();
         }
 
         @Override
