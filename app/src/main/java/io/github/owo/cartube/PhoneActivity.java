@@ -49,14 +49,14 @@ public class PhoneActivity extends Activity {
 
     private WebView webView;
     private FrameLayout webFrame;
-    private boolean desktopUa = true;
+    private boolean desktopUa = false;
     private GestureDetector tvSwipeDetector;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         desktopUa = getSharedPreferences(WebConfig.PREFS, MODE_PRIVATE)
-                .getBoolean(WebConfig.KEY_DESKTOP_UA, true);
+                .getBoolean(WebConfig.KEY_DESKTOP_UA, false);
 
         // 背景由主題的 windowBackground（奶油漸層）提供，這裡不再塗色
         ScrollView scroll = new ScrollView(this);
@@ -223,7 +223,18 @@ public class PhoneActivity extends Activity {
         view.setWebViewClient(new GuardedWebViewClient(new GuardedWebViewClient.Listener() {
             @Override
             public void onBlocked(UrlPolicy.Verdict verdict, String url) {
-                toast(verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN ? Texts.TOAST_SIGN_IN : Texts.TOAST_BLOCKED);
+                // 認證完跳轉若被白名單擋下，直接自動導回 YouTube 首頁（Cookie 已寫入，免手動重新整理）
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (webView != null && webView.getVisibility() == View.VISIBLE) {
+                            toast("正在返回 YouTube 首頁…");
+                            loadInPhone(WebConfig.URL_WEB);
+                        } else {
+                            toast(verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN ? Texts.TOAST_SIGN_IN : Texts.TOAST_BLOCKED);
+                        }
+                    }
+                });
             }
 
             @Override
