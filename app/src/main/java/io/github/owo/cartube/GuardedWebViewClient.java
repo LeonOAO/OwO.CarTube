@@ -48,7 +48,7 @@ class GuardedWebViewClient extends WebViewClient {
         if (!WebConfig.isTvUserAgent(view)) {
             boolean preferredDesktop = view.getContext()
                     .getSharedPreferences(WebConfig.PREFS, Context.MODE_PRIVATE)
-                    .getBoolean(WebConfig.KEY_DESKTOP_UA, true);
+                    .getBoolean(WebConfig.KEY_DESKTOP_UA, false); // 已統一改為預設手機版
 
             if (UrlPolicy.isGoogleSignInUrl(url)) {
                 if (!tempMobileForSignIn && preferredDesktop) {
