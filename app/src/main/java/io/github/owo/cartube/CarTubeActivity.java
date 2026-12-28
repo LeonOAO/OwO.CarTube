@@ -55,6 +55,19 @@ public class CarTubeActivity extends CarActivity {
     private static final String JS_DISABLE_COVER =
             "(() => { const el = document.getElementById('owo-cover-style'); if (el) el.remove(); })();";
 
+    /** 防止倒車或畫面被遮蔽時，YouTube 網頁因偵測到 document.hidden 而自動暫停播放。 */
+    private static final String JS_KEEP_ALIVE_VISIBLE =
+            "(() => {"
+            + "if (window.__owoKeepAlive) return;"
+            + "window.__owoKeepAlive = true;"
+            + "try {"
+            + "Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });"
+            + "Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true });"
+            + "document.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true);"
+            + "document.addEventListener('webkitvisibilitychange', e => e.stopImmediatePropagation(), true);"
+            + "} catch (e) {}"
+            + "})();";
+
     // ---- 介面元件 ----
     private FrameLayout root;
     private WebView webView;
@@ -120,6 +133,7 @@ public class CarTubeActivity extends CarActivity {
             webView.onResume();
             ensureLoaded();
             applyVideoCoverState();
+            applyKeepAliveScript();
             webView.requestFocus();
         }
     }
@@ -263,14 +277,15 @@ public class CarTubeActivity extends CarActivity {
             @Override
             public void onClick(View v) {
                 webView.reload();
-                if (videoCover) {
-                    uiHandler.postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
+                uiHandler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        applyKeepAliveScript();
+                        if (videoCover) {
                             applyVideoCoverState();
                         }
-                    }, 1200L);
-                }
+                    }
+                }, 1200L);
                 scheduleBarHide();
             }
         });
@@ -320,6 +335,14 @@ public class CarTubeActivity extends CarActivity {
         }
         String js = videoCover ? JS_ENABLE_COVER : JS_DISABLE_COVER;
         webView.evaluateJavascript(js, null);
+    }
+
+    /** 注入防背景暫停 JS，避免 YouTube 偵測到畫面隱藏時自動 pause。 */
+    private void applyKeepAliveScript() {
+        if (webView == null) {
+            return;
+        }
+        webView.evaluateJavascript(JS_KEEP_ALIVE_VISIBLE, null);
     }
 
     /** 讓 ☰ 按鈕可自由拖曳並記憶位置，原地輕點則展開／收合選單。 */
@@ -499,14 +522,15 @@ public class CarTubeActivity extends CarActivity {
     private void load(String url) {
         pageRequested = true;
         WebConfig.loadUrl(webView, url, desktopUa);
-        if (videoCover) {
-            uiHandler.postDelayed(new Runnable() {
-                @Override
-                public void run() {
+        uiHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                applyKeepAliveScript();
+                if (videoCover) {
                     applyVideoCoverState();
                 }
-            }, 1500L);
-        }
+            }
+        }, 1500L);
         scheduleBarHide();
     }
 
