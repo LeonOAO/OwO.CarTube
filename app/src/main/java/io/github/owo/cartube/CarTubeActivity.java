@@ -74,7 +74,7 @@ public class CarTubeActivity extends CarActivity {
     // ---- 介面元件 ----
     private FrameLayout root;
     private BackgroundWebView webView;
-    private FrameLayout fullscreenHost;
+    private BackgroundFrameLayout fullscreenHost;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private Button menuButton;
@@ -242,7 +242,7 @@ public class CarTubeActivity extends CarActivity {
         setupTvSwipeToDpad(webView);
         root.addView(webView, new FrameLayout.LayoutParams(MATCH, MATCH));
 
-        fullscreenHost = new FrameLayout(this);
+        fullscreenHost = new BackgroundFrameLayout(this);
         fullscreenHost.setBackgroundColor(Color.BLACK);
         fullscreenHost.setVisibility(View.GONE);
         root.addView(fullscreenHost, new FrameLayout.LayoutParams(MATCH, MATCH));
@@ -602,6 +602,7 @@ public class CarTubeActivity extends CarActivity {
             exitFullscreen();
             customView = view;
             customViewCallback = callback;
+            fullscreenHost.setKeepVisible(true);
             fullscreenHost.addView(view, new FrameLayout.LayoutParams(MATCH, MATCH));
             fullscreenHost.setVisibility(View.VISIBLE);
             applyVideoCoverState();
@@ -617,6 +618,7 @@ public class CarTubeActivity extends CarActivity {
         if (customView == null) {
             return;
         }
+        fullscreenHost.setKeepVisible(false);
         fullscreenHost.removeView(customView);
         fullscreenHost.setVisibility(View.GONE);
         customView = null;
@@ -754,6 +756,74 @@ public class CarTubeActivity extends CarActivity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 if (!allowHide && !isVisible) {
                     Log.d(TAG, "ignore onVisibilityAggregated: false");
+                    super.onVisibilityAggregated(true);
+                    return;
+                }
+                super.onVisibilityAggregated(isVisible);
+            }
+        }
+    }
+
+    // =====================================================================
+    // 背景保活全螢幕容器（避免按 YouTube 內建全螢幕後，切畫面被系統隱藏通知暫停）
+    // =====================================================================
+
+    private static final class BackgroundFrameLayout extends FrameLayout {
+        private boolean keepVisible;
+
+        BackgroundFrameLayout(Context context) {
+            super(context);
+        }
+
+        void setKeepVisible(boolean keepVisible) {
+            this.keepVisible = keepVisible;
+        }
+
+        @Override
+        public void dispatchWindowVisibilityChanged(int visibility) {
+            if (keepVisible && visibility != View.VISIBLE) {
+                Log.d(TAG, "ignore fullscreenHost dispatchWindowVisibilityChanged: " + visibility);
+                super.dispatchWindowVisibilityChanged(View.VISIBLE);
+                return;
+            }
+            super.dispatchWindowVisibilityChanged(visibility);
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            if (keepVisible && visibility != View.VISIBLE) {
+                Log.d(TAG, "ignore fullscreenHost onWindowVisibilityChanged: " + visibility);
+                super.onWindowVisibilityChanged(View.VISIBLE);
+                return;
+            }
+            super.onWindowVisibilityChanged(visibility);
+        }
+
+        @Override
+        protected void dispatchVisibilityChanged(View changedView, int visibility) {
+            if (keepVisible && visibility != View.VISIBLE) {
+                Log.d(TAG, "ignore fullscreenHost dispatchVisibilityChanged: " + visibility);
+                super.dispatchVisibilityChanged(changedView, View.VISIBLE);
+                return;
+            }
+            super.dispatchVisibilityChanged(changedView, visibility);
+        }
+
+        @Override
+        protected void onVisibilityChanged(View changedView, int visibility) {
+            if (keepVisible && visibility != View.VISIBLE) {
+                Log.d(TAG, "ignore fullscreenHost onVisibilityChanged: " + visibility);
+                super.onVisibilityChanged(changedView, View.VISIBLE);
+                return;
+            }
+            super.onVisibilityChanged(changedView, visibility);
+        }
+
+        @Override
+        public void onVisibilityAggregated(boolean isVisible) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                if (keepVisible && !isVisible) {
+                    Log.d(TAG, "ignore fullscreenHost onVisibilityAggregated: false");
                     super.onVisibilityAggregated(true);
                     return;
                 }
