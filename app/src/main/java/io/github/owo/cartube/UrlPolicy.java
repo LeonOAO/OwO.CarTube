@@ -7,9 +7,8 @@ import java.util.Locale;
 /**
  * 主框架導覽白名單（純 Java，可在 JVM 單元測試）。
  *
- * - 只允許 https（連接埠只能是預設或 443）。
- * - 允許 YouTube 網域與 accounts.youtube.com 等少數相關網域。
- * - Google 登入頁（accounts.google.*）不放行，回報 BLOCK_SIGN_IN，由 App 提示「已封鎖」。
+ * - 只允許 https（連接埠只能是預設或 443），並阻擋任何帶 userinfo（@）的網址。
+ * - 允許 YouTube 網域、Google 登入頁（accounts.google.<合法國碼>）與少數登入相關網域。
  * - 其他一律擋下，不會轉交給其他 App。
  */
 public final class UrlPolicy {
@@ -23,7 +22,9 @@ public final class UrlPolicy {
             "youtube-nocookie.com",
             "accounts.youtube.com",
             "myaccount.google.com",
-            "oauth2.googleapis.com"
+            "oauth2.googleapis.com",
+            "gds.google.com",
+            "consent.google.com"
     };
 
     private UrlPolicy() {
@@ -41,6 +42,9 @@ public final class UrlPolicy {
         try {
             uri = new URI(trimmed);
         } catch (URISyntaxException e) {
+            return Verdict.BLOCK;
+        }
+        if (uri.getRawUserInfo() != null) {
             return Verdict.BLOCK;
         }
         String scheme = uri.getScheme();
@@ -80,7 +84,8 @@ public final class UrlPolicy {
         if (host == null) {
             return false;
         }
-        return host.equals("youtube.com") || (host.endsWith(".youtube.com") && !host.equals("accounts.google.com"));
+        return host.equals("youtube.com")
+                || (host.endsWith(".youtube.com") && !host.equals("accounts.youtube.com"));
     }
 
     private static String extractHost(String url) {
@@ -89,6 +94,9 @@ public final class UrlPolicy {
         }
         try {
             URI uri = new URI(url.trim());
+            if (uri.getRawUserInfo() != null) {
+                return null;
+            }
             String host = uri.getHost();
             if (host == null || host.isEmpty()) {
                 return null;
@@ -104,7 +112,7 @@ public final class UrlPolicy {
         if (host.equals("accounts.google.com")) {
             return true;
         }
-        // 只允許 accounts.google.<合法國碼後綴>（例如 accounts.google.com.tw、accounts.google.co.jp）
-        return host.matches("accounts\\.google\\.(com\\.[a-z]{2}|co\\.[a-z]{2}|[a-z]{2,3})");
+        // 只允許 accounts.google.<2 碼合法國碼後綴>（例如 accounts.google.com.tw、accounts.google.co.jp、accounts.google.de）
+        return host.matches("accounts\\.google\\.(com\\.[a-z]{2}|co\\.[a-z]{2}|[a-z]{2})");
     }
 }

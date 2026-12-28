@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+import android.util.Log;
 
 /**
  * 背景媒體保活服務：
@@ -16,6 +17,7 @@ import android.os.IBinder;
  */
 public class KeepAliveMediaService extends Service {
 
+    private static final String TAG = "CarTube";
     private static final String CHANNEL_ID = "cartube_media_playback";
     private static final int NOTIFICATION_ID = 1001;
 
@@ -29,7 +31,7 @@ public class KeepAliveMediaService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForegroundCompat();
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     @Override
@@ -48,15 +50,20 @@ public class KeepAliveMediaService extends Service {
     }
 
     private void startForegroundCompat() {
-        Notification notification = buildNotification();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            );
-        } else {
-            startForeground(NOTIFICATION_ID, notification);
+        try {
+            Notification notification = buildNotification();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                );
+            } else {
+                startForeground(NOTIFICATION_ID, notification);
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Unable to enter foreground: " + e.getClass().getSimpleName());
+            stopSelf();
         }
     }
 
@@ -84,7 +91,7 @@ public class KeepAliveMediaService extends Service {
         return builder
                 .setContentTitle("OwO CarTube")
                 .setContentText("正在維持背景媒體播放")
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setOngoing(true)
                 .build();
     }

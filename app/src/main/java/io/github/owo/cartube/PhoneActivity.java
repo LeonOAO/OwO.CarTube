@@ -7,8 +7,6 @@ import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -30,7 +28,6 @@ import android.widget.Toast;
  *
  * 這裡的 WebView 與車機端的 WebView 屬於同一個 App，所以共用同一份 Cookie 與網站儲存；
  * 在手機完成電視代碼登入後，車機端就是已登入狀態。
- * Google 帳號密碼一律在手機的瀏覽器輸入，本 App 不經手。
  *
  * 外觀沿用 OwO 購物小幫手的「奶油蛋糕」面板風格：
  *   奶油漸層底 → 蛋糕面板（草莓糖霜）→ 表情徽章標題 → 奶油說明框 → 圓角膠囊按鈕。
@@ -48,18 +45,6 @@ public class PhoneActivity extends Activity {
     private static final String EMOJI_CUPCAKE = "\uD83E\uDDC1";    // 🧁
     private static final String EMOJI_COOKIE = "\uD83C\uDF6A";     // 🍪
     private static final String EMOJI_CHOCOLATE = "\uD83C\uDF6B";  // 🍫
-
-    private static final long REDIRECT_HOME_DELAY_MS = 10_000L;
-
-    private final Handler uiHandler = new Handler(Looper.getMainLooper());
-    private final Runnable redirectHomeRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (!isFinishing() && !isDestroyed() && webView != null && webView.getVisibility() == View.VISIBLE) {
-                loadInPhone("https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Dzh-TW%26next%3Dhttps%253A%252F%252Fwww.youtube.com%252F&hl=zh-TW&ec=65620");
-            }
-        }
-    };
 
     private WebView webView;
     private FrameLayout webFrame;
@@ -110,7 +95,7 @@ public class PhoneActivity extends Activity {
                 getColor(R.color.primary_dark), new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        if (webView.getUrl() == null) {
+                        if (webView == null || webView.getUrl() == null) {
                             loadInPhone(WebConfig.URL_TV);
                         } else {
                             webView.reload();
@@ -156,7 +141,7 @@ public class PhoneActivity extends Activity {
                 getSharedPreferences(WebConfig.PREFS, MODE_PRIVATE)
                         .edit().putBoolean(WebConfig.KEY_DESKTOP_UA, desktopUa).apply();
                 modeBtn.setText(desktopUa ? Texts.PHONE_MODE_DESKTOP : Texts.PHONE_MODE_MOBILE);
-                if (webView.getVisibility() == View.VISIBLE && !WebConfig.isTvUserAgent(webView)) {
+                if (webView != null && webView.getVisibility() == View.VISIBLE && !WebConfig.isTvUserAgent(webView)) {
                     WebConfig.setUserAgentMode(webView, desktopUa);
                     webView.reload();
                 }
@@ -191,19 +176,22 @@ public class PhoneActivity extends Activity {
 
     @Override
     protected void onPause() {
-        webView.onPause();
+        if (webView != null) {
+            webView.onPause();
+        }
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        webView.onResume();
+        if (webView != null) {
+            webView.onResume();
+        }
     }
 
     @Override
     protected void onDestroy() {
-        uiHandler.removeCallbacks(redirectHomeRunnable);
         if (webView != null) {
             ViewGroup parent = (ViewGroup) webView.getParent();
             if (parent != null) {
@@ -217,7 +205,7 @@ public class PhoneActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView.getVisibility() == View.VISIBLE && webView.canGoBack()) {
+        if (webView != null && webView.getVisibility() == View.VISIBLE && webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
@@ -235,7 +223,8 @@ public class PhoneActivity extends Activity {
         view.setFocusable(true);
         view.setFocusableInTouchMode(true);
         setupTvSwipeToDpad(view);
-        view.setWebViewClient(new GuardedWebViewClient(new GuardedWebViewClient.Listener() {
+
+        GuardedWebViewClient.Listener listener = new GuardedWebViewClient.Listener() {
             @Override
             public void onBlocked(UrlPolicy.Verdict verdict, String url) {
                 final String reason = (verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN
@@ -243,13 +232,7 @@ public class PhoneActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        if (webView != null && webView.getVisibility() == View.VISIBLE) {
-                            uiHandler.removeCallbacks(redirectHomeRunnable);
-                            toast(reason);
-                            uiHandler.postDelayed(redirectHomeRunnable, REDIRECT_HOME_DELAY_MS);
-                        } else {
-                            toast(reason);
-                        }
+                        toast(reason);
                     }
                 });
             }
@@ -263,7 +246,15 @@ public class PhoneActivity extends Activity {
                     }
                 });
             }
-        }));
+
+            @Override
+            public void onPageFinished(String url) {
+                // 手機端無需額外注入 JS
+            }
+        };
+
+        view.setWebViewClient(new GuardedWebViewClient(listener));
+        view.setWebChromeClient(new VideoChromeClient(null, listener));
         return view;
     }
 
@@ -290,7 +281,9 @@ public class PhoneActivity extends Activity {
     }
 
     private void loadInPhone(String url) {
-        uiHandler.removeCallbacks(redirectHomeRunnable);
+        if (webView == null || webFrame == null) {
+            return;
+        }
         webFrame.setVisibility(View.VISIBLE);
         webView.setVisibility(View.VISIBLE);
         WebConfig.loadUrl(webView, url, desktopUa);
@@ -452,7 +445,7 @@ public class PhoneActivity extends Activity {
         return params;
     }
 
-    /** TV 版不支援觸控捲動：將手指滑動轉譯為 D-pad 方向鍵事件，點擊事件仍交由 WebView 處理。 */
+    /** TV 版不支援觸控捲動：將手指滑動轉譯為 D-pad 方向鍵事件，並避免外層 ScrollView 攔截上下滑動。 */
     private void setupTvSwipeToDpad(final WebView target) {
         final int minDistancePx = dp(48);   // 超過 48dp 才算滑動，避免誤觸點擊
         final int minVelocityPx = dp(80);   // 避免極慢速拖曳誤判
@@ -491,8 +484,18 @@ public class PhoneActivity extends Activity {
         target.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
-                if (WebConfig.isTvUserAgent(target) && tvSwipeDetector != null) {
-                    tvSwipeDetector.onTouchEvent(event);
+                if (WebConfig.isTvUserAgent(target)) {
+                    if (v.getParent() != null) {
+                        int action = event.getActionMasked();
+                        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                            v.getParent().requestDisallowInterceptTouchEvent(false);
+                        } else {
+                            v.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                    }
+                    if (tvSwipeDetector != null) {
+                        tvSwipeDetector.onTouchEvent(event);
+                    }
                 }
                 // 一律回傳 false，確保點擊影片、暫停／播放等觸控操作正常運作
                 return false;

@@ -7,13 +7,15 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-/** 只放行 YouTube 主框架導覽；其餘回報給 Listener，不轉交其他 App。 */
+/** 只放行白名單內的主框架導覽；其餘回報給 Listener，不轉交其他 App。 */
 class GuardedWebViewClient extends WebViewClient {
 
     interface Listener {
         void onBlocked(UrlPolicy.Verdict verdict, String url);
 
         void onRendererGone();
+
+        void onPageFinished(String url);
     }
 
     private final Listener listener;
@@ -25,7 +27,7 @@ class GuardedWebViewClient extends WebViewClient {
 
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-        if (!request.isForMainFrame()) {
+        if (request == null || !request.isForMainFrame() || request.getUrl() == null) {
             return false;
         }
         return handleNavigation(view, request.getUrl().toString());
@@ -40,7 +42,9 @@ class GuardedWebViewClient extends WebViewClient {
     private boolean handleNavigation(WebView view, String url) {
         UrlPolicy.Verdict verdict = UrlPolicy.check(url);
         if (verdict != UrlPolicy.Verdict.ALLOW) {
-            listener.onBlocked(verdict, url);
+            if (listener != null) {
+                listener.onBlocked(verdict, url);
+            }
             return true;
         }
 
@@ -74,11 +78,16 @@ class GuardedWebViewClient extends WebViewClient {
     public void onPageFinished(WebView view, String url) {
         super.onPageFinished(view, url);
         CookieManager.getInstance().flush();
+        if (listener != null) {
+            listener.onPageFinished(url);
+        }
     }
 
     @Override
     public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-        listener.onRendererGone();
+        if (listener != null) {
+            listener.onRendererGone();
+        }
         return true;   // 已處理，避免整個 App 被系統砍掉
     }
 }

@@ -1,6 +1,7 @@
 package io.github.owo.cartube;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -33,6 +34,7 @@ public class UrlPolicyTest {
         assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.com/signin/v2/identifier");
         assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.com.tw/ServiceLogin");
         assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.co.jp/");
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.google.de/");
         assertVerdict(UrlPolicy.Verdict.ALLOW, "https://ACCOUNTS.GOOGLE.COM/");
     }
 
@@ -41,12 +43,22 @@ public class UrlPolicyTest {
         assertNotAllowed("https://accounts.google.evil.com/");
         assertNotAllowed("https://accounts.google.com.evil.com/");
         assertNotAllowed("https://foo.accounts.google.com/");
+        assertNotAllowed("https://accounts.google.abc/");
     }
 
     @Test
     public void otherAccountHostsKeepWorking() {
         assertVerdict(UrlPolicy.Verdict.ALLOW, "https://accounts.youtube.com/accounts/SetSID");
         assertVerdict(UrlPolicy.Verdict.ALLOW, "https://myaccount.google.com/");
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://gds.google.com/");
+        assertVerdict(UrlPolicy.Verdict.ALLOW, "https://consent.google.com/");
+    }
+
+    @Test
+    public void youtubeAppUrlExcludesAccountsYoutube() {
+        assertTrue(UrlPolicy.isYouTubeAppUrl("https://www.youtube.com/"));
+        assertTrue(UrlPolicy.isYouTubeAppUrl("https://m.youtube.com/watch?v=abc"));
+        assertFalse(UrlPolicy.isYouTubeAppUrl("https://accounts.youtube.com/accounts/SetSID"));
     }
 
     @Test
@@ -60,9 +72,11 @@ public class UrlPolicyTest {
 
     @Test
     public void userinfoTrickIsBlocked() {
-        // 真正的主機是 evil.com，youtube.com 只是帳號欄位
+        // 不論主機在左或右，帶 userinfo（@）一律封鎖
         assertVerdict(UrlPolicy.Verdict.BLOCK, "https://youtube.com@evil.com/");
         assertVerdict(UrlPolicy.Verdict.BLOCK, "https://www.youtube.com:pass@evil.com/");
+        assertVerdict(UrlPolicy.Verdict.BLOCK, "https://evil.com@www.youtube.com/");
+        assertVerdict(UrlPolicy.Verdict.BLOCK, "https://user:pass@www.youtube.com/");
     }
 
     @Test

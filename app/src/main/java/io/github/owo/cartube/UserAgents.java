@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  *
  * - 電視版（TV）：維持 Leanback / Cobalt UA，供 youtube.com/tv 使用。
  * - 桌面版（desktop）：保留系統真實 Chromium 版本號，偽裝成 Linux 桌面版 Chrome（避免 Firefox UA 與 Chromium 引擎指紋衝突）。
- * - 手機版（mobile）：保留系統 WebView 預設 UA 並移除 "; wv" 與 "Version/4.0 " 標記。
+ * - 手機版（mobile）：保留系統 WebView 預設 UA 並精準移除 "; wv" 與 "Version/4.0 " 標記。
  */
 public final class UserAgents {
 
@@ -32,12 +32,12 @@ public final class UserAgents {
                 + "(KHTML, like Gecko) Chrome/" + m.group(1) + " Safari/537.36";
     }
 
-    /** 手機版 UA：移除 Android WebView 特有的 "; wv" 與 "Version/x.x " 標記。 */
+    /** 手機版 UA：精準移除 Android WebView 特有的 "; wv" 與 "Version/x.x " 標記，避免誤刪裝置型號字串。 */
     public static String mobile(String defaultUa) {
         if (defaultUa == null) {
             return null;
         }
-        String cleaned = defaultUa.replace("; wv", "").replace("wv", "");
+        String cleaned = defaultUa.replaceAll(";\\s*wv\\b", "");
         cleaned = cleaned.replaceAll("Version/\\d+(?:\\.\\d+)*\\s*", "");
         cleaned = cleaned.replaceAll("\\s{2,}", " ").trim();
         return cleaned;

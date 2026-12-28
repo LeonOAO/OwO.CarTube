@@ -11,8 +11,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.GestureDetector;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -47,10 +47,16 @@ public class CarTubeActivity extends CarActivity {
     private static final String KEY_MENU_Y = "menu_btn_y";
     private static final String KEY_VIDEO_COVER = "video_cover_enabled";
 
+    /** 保留原本 YouTube 電視模式去左右黑邊的滿版樣式，並加上 documentElement 備援。 */
     private static final String JS_ENABLE_COVER =
             "(() => {"
             + "let s = document.getElementById('owo-cover-style');"
-            + "if (!s) { s = document.createElement('style'); s.id = 'owo-cover-style'; document.head.appendChild(s); }"
+            + "if (!s) {"
+            + "  s = document.createElement('style');"
+            + "  s.id = 'owo-cover-style';"
+            + "  const parent = document.head || document.documentElement;"
+            + "  if (parent) parent.appendChild(s);"
+            + "}"
             + "s.textContent = 'video, .html5-video-player, .html5-video-container {"
             + "width: 100vw !important; height: 100vh !important; left: 0 !important; top: 0 !important; object-fit: cover !important; }';"
             + "})();";
@@ -89,12 +95,17 @@ public class CarTubeActivity extends CarActivity {
     private boolean pageRequested;
     private boolean desktopUa;
     private boolean videoCover;
+    private boolean menuHidden;
+    private boolean savedMenuApplied;
+    private String lastLoadedUrl = WebConfig.URL_WEB;
     private GestureDetector tvSwipeDetector;
 
     private final Runnable hideBar = new Runnable() {
         @Override
         public void run() {
-            if (barScroll != null) barScroll.setVisibility(View.GONE);
+            if (barScroll != null) {
+                barScroll.setVisibility(View.GONE);
+            }
         }
     };
 
@@ -127,10 +138,14 @@ public class CarTubeActivity extends CarActivity {
         statusBar.hideConnectivityLevel();
 
         Intent serviceIntent = new Intent(this, KeepAliveMediaService.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(serviceIntent);
-        } else {
-            startService(serviceIntent);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent);
+            } else {
+                startService(serviceIntent);
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "KeepAliveMediaService start skipped: " + e.getClass().getSimpleName());
         }
 
         ensureLoaded();
@@ -150,7 +165,9 @@ public class CarTubeActivity extends CarActivity {
 
     @Override
     public void onStop() {
-        uiHandler.removeCallbacks(hideBar);
+        if (uiHandler != null) {
+            uiHandler.removeCallbacks(hideBar);
+        }
         if (barScroll != null) {
             barScroll.setVisibility(View.GONE);
         }
@@ -160,12 +177,19 @@ public class CarTubeActivity extends CarActivity {
 
     @Override
     public void onDestroy() {
-        stopService(new Intent(this, KeepAliveMediaService.class));
-        uiHandler.removeCallbacksAndMessages(null);
+        try {
+            stopService(new Intent(this, KeepAliveMediaService.class));
+        } catch (RuntimeException ignored) {
+        }
+        if (uiHandler != null) {
+            uiHandler.removeCallbacksAndMessages(null);
+        }
         exitFullscreen();
         if (webView != null) {
             webView.setAllowHide(true);
-            root.removeView(webView);
+            if (root != null) {
+                root.removeView(webView);
+            }
             webView.destroy();
             webView = null;
         }
@@ -183,7 +207,7 @@ public class CarTubeActivity extends CarActivity {
         }
     }
 
-    /** 旋鈕／方向鍵轉給 WebView（YouTube TV 介面以方向鍵操作）；返回鍵交給系統。 */
+    /** 旋鈕／方向鍵轉給 WebView（YouTube TV 介面以方向鍵操作）；返回鍵與音量／語音鍵交給系統。 */
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (forwardKeyToWebView(keyCode, event)) {
@@ -201,7 +225,13 @@ public class CarTubeActivity extends CarActivity {
     }
 
     private boolean forwardKeyToWebView(int keyCode, KeyEvent event) {
-        if (webView == null || keyCode == KeyEvent.KEYCODE_BACK) {
+        if (webView == null
+                || keyCode == KeyEvent.KEYCODE_BACK
+                || keyCode == KeyEvent.KEYCODE_VOLUME_UP
+                || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+                || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+                || keyCode == KeyEvent.KEYCODE_VOICE_ASSIST
+                || keyCode == KeyEvent.KEYCODE_ASSIST) {
             return false;
         }
         return webView.dispatchKeyEvent(event);
@@ -215,13 +245,7 @@ public class CarTubeActivity extends CarActivity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
 
-        webView = new BackgroundWebView(this);
-        WebConfig.apply(webView, desktopUa);
-        webView.setWebViewClient(new GuardedWebViewClient(blockListener));
-        webView.setWebChromeClient(new VideoChromeClient(chromeHost, blockListener));
-        webView.setFocusable(true);
-        webView.setFocusableInTouchMode(true);
-        setupTvSwipeToDpad(webView);
+        webView = createBackgroundWebView();
         root.addView(webView, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         fullscreenHost = new BackgroundFrameLayout(this);
@@ -230,6 +254,58 @@ public class CarTubeActivity extends CarActivity {
         root.addView(fullscreenHost, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         buildBar();
+        setupRootLayoutClamp();
+    }
+
+    private BackgroundWebView createBackgroundWebView() {
+        BackgroundWebView view = new BackgroundWebView(this);
+        WebConfig.apply(view, desktopUa);
+        view.setWebViewClient(new GuardedWebViewClient(blockListener));
+        view.setWebChromeClient(new VideoChromeClient(chromeHost, blockListener));
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(true);
+        view.setFitsSystemWindows(false);
+        view.setPadding(0, 0, 0, 0);
+        setupTvSwipeToDpad(view);
+        return view;
+    }
+
+    /** 監聽視窗尺寸變化（例如 Coolwalk 分割視窗縮放），確保 ☰ 與選單不會跑到畫面外。 */
+    private void setupRootLayoutClamp() {
+        root.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(
+                    View v, int left, int top, int right, int bottom,
+                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                if (root == null || menuButton == null) {
+                    return;
+                }
+                int width = right - left;
+                int height = bottom - top;
+                int oldWidth = oldRight - oldLeft;
+                int oldHeight = oldBottom - oldTop;
+                if (width <= 0 || height <= 0 || menuButton.getWidth() <= 0 || menuButton.getHeight() <= 0) {
+                    return;
+                }
+
+                if (!savedMenuApplied) {
+                    savedMenuApplied = true;
+                    if (prefs.contains(KEY_MENU_X) && prefs.contains(KEY_MENU_Y)) {
+                        float savedX = prefs.getFloat(KEY_MENU_X, menuButton.getX());
+                        float savedY = prefs.getFloat(KEY_MENU_Y, menuButton.getY());
+                        menuButton.setX(clampX(savedX));
+                        menuButton.setY(clampY(savedY));
+                    }
+                } else if (width != oldWidth || height != oldHeight) {
+                    menuButton.setX(clampX(menuButton.getX()));
+                    menuButton.setY(clampY(menuButton.getY()));
+                }
+
+                if (barScroll != null && barScroll.getVisibility() == View.VISIBLE) {
+                    positionBarNearMenuButton();
+                }
+            }
+        });
     }
 
     private void buildBar() {
@@ -238,20 +314,6 @@ public class CarTubeActivity extends CarActivity {
         menuParams.setMargins(dp(8), dp(8), dp(8), dp(8));
         root.addView(menuButton, menuParams);
         setupDraggableMenuButton();
-
-        // 若有記憶上次拖曳的位置，等排版完成後套用並限制在螢幕邊界內
-        if (prefs.contains(KEY_MENU_X) && prefs.contains(KEY_MENU_Y)) {
-            final float savedX = prefs.getFloat(KEY_MENU_X, 0f);
-            final float savedY = prefs.getFloat(KEY_MENU_Y, 0f);
-            root.post(new Runnable() {
-                @Override
-                public void run() {
-                    if (root == null || menuButton == null) return;
-                    menuButton.setX(clampX(savedX));
-                    menuButton.setY(clampY(savedY));
-                }
-            });
-        }
 
         bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
@@ -277,18 +339,19 @@ public class CarTubeActivity extends CarActivity {
                 prefs.edit().putBoolean(KEY_VIDEO_COVER, videoCover).apply();
                 coverButton.setText(videoCover ? "影片：滿版" : "影片：原比例");
                 applyVideoCoverState();
-                Toast.makeText(
-                        CarTubeActivity.this,
+                showCarToast(
                         videoCover ? "已開啟影片滿版（object-fit: cover）" : "已恢復影片原比例",
                         Toast.LENGTH_SHORT
-                ).show();
+                );
                 scheduleBarHide();
             }
         });
         addBarButton(Texts.BAR_RELOAD, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                webView.reload();
+                if (webView != null) {
+                    webView.reload();
+                }
                 uiHandler.postDelayed(new Runnable() {
                     @Override
                     public void run() {
@@ -315,7 +378,7 @@ public class CarTubeActivity extends CarActivity {
                 prefs.edit().putBoolean(WebConfig.KEY_DESKTOP_UA, desktopUa).apply();
                 uaButton.setText(desktopUa ? "電腦 UI" : "手機 UI");
                 // TV 版正在使用電視型態 UA：只記住選擇，不重設 UA、不重新載入（否則會被導回 youtube.com）
-                if (!WebConfig.isTvUserAgent(webView)) {
+                if (webView != null && !WebConfig.isTvUserAgent(webView)) {
                     WebConfig.setUserAgentMode(webView, desktopUa);
                     webView.reload();
                 }
@@ -325,10 +388,15 @@ public class CarTubeActivity extends CarActivity {
         addBarButton("隱藏選單", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (barScroll != null) barScroll.setVisibility(View.GONE);
-                menuButton.setAlpha(0.0f);
+                if (barScroll != null) {
+                    barScroll.setVisibility(View.GONE);
+                }
+                menuHidden = true;
+                if (menuButton != null) {
+                    menuButton.setAlpha(0.0f);
+                }
                 uiHandler.removeCallbacks(hideBar);
-                Toast.makeText(CarTubeActivity.this, "已隱藏 ☰，再點原位置即可恢復", Toast.LENGTH_SHORT).show();
+                showCarToast("已隱藏 ☰，再點原位置即可恢復", Toast.LENGTH_SHORT);
             }
         });
 
@@ -357,7 +425,26 @@ public class CarTubeActivity extends CarActivity {
         webView.evaluateJavascript(JS_KEEP_ALIVE_VISIBLE, null);
     }
 
-    /** 讓 ☰ 按鈕可自由拖曳並記憶位置，原地輕點則展開／收合選單。 */
+    /** 在車機螢幕顯示提示（確保於主執行緒執行，失敗時退回系統 Toast）。 */
+    private void showCarToast(final String message, final int duration) {
+        Runnable task = new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    CarToast.makeText(CarTubeActivity.this, message, duration).show();
+                } catch (RuntimeException e) {
+                    Toast.makeText(CarTubeActivity.this, message, duration).show();
+                }
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            task.run();
+        } else if (uiHandler != null) {
+            uiHandler.post(task);
+        }
+    }
+
+    /** 讓 ☰ 按鈕可自由拖曳並記憶位置；隱藏狀態時鎖住拖曳，避免盲點手滑把隱形按鈕拖走。 */
     private void setupDraggableMenuButton() {
         final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
         menuButton.setOnTouchListener(new View.OnTouchListener() {
@@ -379,6 +466,9 @@ public class CarTubeActivity extends CarActivity {
                         return true;
 
                     case MotionEvent.ACTION_MOVE: {
+                        if (menuHidden) {
+                            return true;
+                        }
                         float dx = event.getRawX() - downRawX;
                         float dy = event.getRawY() - downRawY;
                         if (!dragging && Math.hypot(dx, dy) > touchSlop) {
@@ -397,7 +487,7 @@ public class CarTubeActivity extends CarActivity {
 
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
-                        if (dragging) {
+                        if (dragging && !menuHidden) {
                             prefs.edit()
                                     .putFloat(KEY_MENU_X, v.getX())
                                     .putFloat(KEY_MENU_Y, v.getY())
@@ -405,6 +495,7 @@ public class CarTubeActivity extends CarActivity {
                         } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
                             toggleBar();
                         }
+                        dragging = false;
                         return true;
 
                     default:
@@ -415,11 +506,17 @@ public class CarTubeActivity extends CarActivity {
     }
 
     private float clampX(float x) {
+        if (root == null || menuButton == null) {
+            return Math.max(0f, x);
+        }
         int maxX = Math.max(0, root.getWidth() - menuButton.getWidth());
         return Math.max(0f, Math.min(x, maxX));
     }
 
     private float clampY(float y) {
+        if (root == null || menuButton == null) {
+            return Math.max(0f, y);
+        }
         int maxY = Math.max(0, root.getHeight() - menuButton.getHeight());
         return Math.max(0f, Math.min(y, maxY));
     }
@@ -432,8 +529,14 @@ public class CarTubeActivity extends CarActivity {
         barScroll.post(new Runnable() {
             @Override
             public void run() {
+                if (root == null || menuButton == null || barScroll == null) {
+                    return;
+                }
                 int rootW = root.getWidth();
                 int rootH = root.getHeight();
+                if (rootW <= 0 || rootH <= 0) {
+                    return;
+                }
                 int barW = barScroll.getWidth();
                 int barH = barScroll.getHeight();
                 int gap = dp(6);
@@ -507,11 +610,15 @@ public class CarTubeActivity extends CarActivity {
     // =====================================================================
 
     private void toggleBar() {
-        if (menuButton.getAlpha() < 1.0f) {
+        if (menuButton == null || barScroll == null) {
+            return;
+        }
+        if (menuHidden || menuButton.getAlpha() < 1.0f) {
+            menuHidden = false;
             menuButton.setAlpha(1.0f);
         }
         if (barScroll.getVisibility() == View.VISIBLE) {
-            if (barScroll != null) barScroll.setVisibility(View.GONE);
+            barScroll.setVisibility(View.GONE);
             uiHandler.removeCallbacks(hideBar);
         } else {
             barScroll.setVisibility(View.VISIBLE);
@@ -527,11 +634,15 @@ public class CarTubeActivity extends CarActivity {
 
     private void ensureLoaded() {
         if (webView != null && !pageRequested) {
-            load(WebConfig.URL_WEB);
+            load(lastLoadedUrl != null ? lastLoadedUrl : WebConfig.URL_WEB);
         }
     }
 
     private void load(String url) {
+        if (webView == null) {
+            return;
+        }
+        lastLoadedUrl = url;
         pageRequested = true;
         WebConfig.loadUrl(webView, url, desktopUa);
         uiHandler.postDelayed(new Runnable() {
@@ -552,7 +663,7 @@ public class CarTubeActivity extends CarActivity {
 
     private final GuardedWebViewClient.Listener blockListener = new GuardedWebViewClient.Listener() {
         @Override
-        public void onBlocked(UrlPolicy.Verdict verdict, String url) {
+        public void onBlocked(final UrlPolicy.Verdict verdict, final String url) {
             Log.i(TAG, "blocked navigation: " + verdict);   // 不記錄完整網址，避免把瀏覽內容寫進 log
             String host = "";
             try {
@@ -560,10 +671,9 @@ public class CarTubeActivity extends CarActivity {
                 host = (u.getHost() != null ? u.getHost() : u.getScheme());
             } catch (Exception ignored) {
             }
-            String message = (verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN ? Texts.TOAST_SIGN_IN : Texts.TOAST_BLOCKED)
+            final String message = (verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN ? Texts.TOAST_SIGN_IN : Texts.TOAST_BLOCKED)
                     + (host != null && !host.isEmpty() ? " (" + host + ")" : "");
-            CarToast.makeText(CarTubeActivity.this, message, Toast.LENGTH_LONG).show();
-            Toast.makeText(CarTubeActivity.this, message, Toast.LENGTH_LONG).show();
+            showCarToast(message, Toast.LENGTH_LONG);
         }
 
         @Override
@@ -573,6 +683,27 @@ public class CarTubeActivity extends CarActivity {
                 @Override
                 public void run() {
                     rebuildWebView();
+                }
+            });
+        }
+
+        @Override
+        public void onPageFinished(final String url) {
+            uiHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (webView == null) {
+                        return;
+                    }
+                    if (url != null
+                            && !"about:blank".equals(url)
+                            && UrlPolicy.check(url) == UrlPolicy.Verdict.ALLOW) {
+                        lastLoadedUrl = url;
+                    }
+                    applyKeepAliveScript();
+                    if (videoCover) {
+                        applyVideoCoverState();
+                    }
                 }
             });
         }
@@ -611,26 +742,32 @@ public class CarTubeActivity extends CarActivity {
         }
     }
 
-    /** 網頁程序被系統回收後，重新建立 WebView（登入資料在磁碟上，不會遺失）。 */
+    /** 網頁程序被系統回收後，重新建立 WebView 並保留原本模式／網址與無邊距設定。 */
     private void rebuildWebView() {
-        if (webView == null) {
+        if (webView == null || root == null) {
             return;
         }
+        boolean wasTv = WebConfig.isTvUserAgent(webView);
+        String currentUrl = webView.getUrl();
+        String targetUrl = (currentUrl != null && !currentUrl.isEmpty() && !"about:blank".equals(currentUrl))
+                ? currentUrl
+                : lastLoadedUrl;
+        if (targetUrl == null || UrlPolicy.check(targetUrl) != UrlPolicy.Verdict.ALLOW) {
+            targetUrl = wasTv ? WebConfig.URL_TV : WebConfig.URL_WEB;
+        } else if (wasTv && !WebConfig.isTvUrl(targetUrl)) {
+            targetUrl = WebConfig.URL_TV;
+        }
+
         exitFullscreen();
         webView.setAllowHide(true);
         root.removeView(webView);
         webView.destroy();
-        webView = new BackgroundWebView(this);
-        WebConfig.apply(webView, desktopUa);
-        webView.setWebViewClient(new GuardedWebViewClient(blockListener));
-        webView.setWebChromeClient(new VideoChromeClient(chromeHost, blockListener));
-        webView.setFocusable(true);
-        webView.setFocusableInTouchMode(true);
-        setupTvSwipeToDpad(webView);
+
+        webView = createBackgroundWebView();
         root.addView(webView, 0, new FrameLayout.LayoutParams(MATCH, MATCH));
-        CarToast.makeText(this, Texts.TOAST_RENDERER, Toast.LENGTH_SHORT).show();
+        showCarToast(Texts.TOAST_RENDERER, Toast.LENGTH_SHORT);
         pageRequested = false;
-        ensureLoaded();
+        load(targetUrl);
         webView.requestFocus();
     }
 
@@ -719,6 +856,15 @@ public class CarTubeActivity extends CarActivity {
                 return;
             }
             super.onWindowVisibilityChanged(visibility);
+        }
+
+        @Override
+        protected void dispatchVisibilityChanged(View changedView, int visibility) {
+            if (!allowHide && visibility != View.VISIBLE) {
+                super.dispatchVisibilityChanged(changedView, View.VISIBLE);
+                return;
+            }
+            super.dispatchVisibilityChanged(changedView, visibility);
         }
 
         @Override

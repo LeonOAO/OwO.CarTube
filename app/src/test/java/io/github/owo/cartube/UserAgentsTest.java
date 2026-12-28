@@ -38,6 +38,16 @@ public class UserAgentsTest {
     }
 
     @Test
+    public void mobilePreservesDeviceModelContainingWv() {
+        String uaWithWvModel =
+                "Mozilla/5.0 (Linux; Android 14; Model-wv900 Build/UP1A.231105.001; wv) AppleWebKit/537.36 "
+                        + "(KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36";
+        String ua = UserAgents.mobile(uaWithWvModel);
+        assertTrue(ua.contains("Model-wv900"));
+        assertFalse(ua.contains("; wv"));
+    }
+
+    @Test
     public void tvUserAgentLooksLikeALeanbackClientAndLeaksNothing() {
         assertTrue(UserAgents.TV.startsWith("Mozilla/5.0 (PS4; Leanback Shell)"));
         assertTrue(UserAgents.TV.contains("Cobalt/"));

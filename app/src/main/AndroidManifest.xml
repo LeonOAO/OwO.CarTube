@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 唯一權限：連網。沒有 Firebase / 廣告 ID / 定位 / 電話 / 儲存空間 / 麥克風。 -->
+    <!-- 僅宣告連網與背景媒體保活前景服務所需權限；無定位 / 電話 / 儲存空間 / 麥克風 / 廣告 ID。 -->
     <uses-permission android:name="android.permission.INTERNET" />
-
-        <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -50,7 +49,8 @@
                 <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION_OEM" />
             </intent-filter>
         </service>
-            <service
+
+        <service
             android:name=".KeepAliveMediaService"
             android:enabled="true"
             android:exported="false"
