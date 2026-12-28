@@ -56,7 +56,7 @@ public class PhoneActivity extends Activity {
         @Override
         public void run() {
             if (!isFinishing() && !isDestroyed() && webView != null && webView.getVisibility() == View.VISIBLE) {
-                loadInPhone(WebConfig.URL_WEB);
+                loadInPhone("https://accounts.google.com/");
             }
         }
     };
@@ -245,7 +245,7 @@ public class PhoneActivity extends Activity {
                     public void run() {
                         if (webView != null && webView.getVisibility() == View.VISIBLE) {
                             uiHandler.removeCallbacks(redirectHomeRunnable);
-                            toast(reason + "\n將於 10 秒後自動返回 YouTube 首頁…");
+                            toast(reason);
                             uiHandler.postDelayed(redirectHomeRunnable, REDIRECT_HOME_DELAY_MS);
                         } else {
                             toast(reason);
