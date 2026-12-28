@@ -4,55 +4,41 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
-import android.content.Context;
 import android.content.Intent;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
-import android.media.AudioManager;
+import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 
 /**
  * 背景媒體保活服務：
- * 1. 以 mediaPlayback 前景服務身分執行，降低系統回收與凍結 WebView 的機率。
- * 2. 宣告 USAGE_MEDIA 音訊焦點，並故意忽略 AUDIOFOCUS_LOSS_TRANSIENT（環景／R 檔搶焦點），避免觸發暫停。
+ * 以 mediaPlayback 前景服務身分執行，降低系統在切主頁／環景時回收或凍結 App 程序的機率。
+ * 不再主動呼叫 requestAudioFocus()，避免反過來搶走 WebView 內建播放器的音訊焦點。
  */
 public class KeepAliveMediaService extends Service {
 
     private static final String CHANNEL_ID = "cartube_media_playback";
     private static final int NOTIFICATION_ID = 1001;
 
-    private AudioManager audioManager;
-    private AudioFocusRequest focusRequest;
-
-    private final AudioManager.OnAudioFocusChangeListener focusListener =
-            new AudioManager.OnAudioFocusChangeListener() {
-                @Override
-                public void onAudioFocusChange(int focusChange) {
-                    // 故意忽略 AUDIOFOCUS_LOSS_TRANSIENT 與 AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK
-                    // 避免車機切環景或打 R 檔時觸發暫停
-                }
-            };
-
     @Override
     public void onCreate() {
         super.onCreate();
-        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         createNotificationChannel();
-        startForeground(NOTIFICATION_ID, buildNotification());
-        requestMediaAudioFocus();
+        startForegroundCompat();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        requestMediaAudioFocus();
+        startForegroundCompat();
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
-        abandonAudioFocus();
-        stopForeground(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } else {
+            stopForeground(true);
+        }
         super.onDestroy();
     }
 
@@ -61,34 +47,16 @@ public class KeepAliveMediaService extends Service {
         return null;
     }
 
-    private void requestMediaAudioFocus() {
-        if (audioManager == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build();
-            focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                    .setAudioAttributes(attrs)
-                    .setOnAudioFocusChangeListener(focusListener)
-                    .setAcceptsDelayedFocusGain(true)
-                    .build();
-            audioManager.requestAudioFocus(focusRequest);
-        } else {
-            audioManager.requestAudioFocus(
-                    focusListener,
-                    AudioManager.STREAM_MUSIC,
-                    AudioManager.AUDIOFOCUS_GAIN
+    private void startForegroundCompat() {
+        Notification notification = buildNotification();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
             );
-        }
-    }
-
-    private void abandonAudioFocus() {
-        if (audioManager == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
-            audioManager.abandonAudioFocusRequest(focusRequest);
         } else {
-            audioManager.abandonAudioFocus(focusListener);
+            startForeground(NOTIFICATION_ID, notification);
         }
     }
 

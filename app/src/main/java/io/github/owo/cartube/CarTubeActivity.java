@@ -1,5 +1,6 @@
 package io.github.owo.cartube;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
@@ -72,7 +73,7 @@ public class CarTubeActivity extends CarActivity {
 
     // ---- 介面元件 ----
     private FrameLayout root;
-    private WebView webView;
+    private BackgroundWebView webView;
     private FrameLayout fullscreenHost;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
@@ -94,6 +95,18 @@ public class CarTubeActivity extends CarActivity {
         @Override
         public void run() {
             if (barScroll != null) barScroll.setVisibility(View.GONE);
+        }
+    };
+
+    private final Runnable resumeVideoRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (webView != null) {
+                webView.evaluateJavascript(
+                        "document.querySelectorAll('video').forEach(v => { if (v.paused) v.play(); });",
+                        null
+                );
+            }
         }
     };
 
@@ -138,6 +151,7 @@ public class CarTubeActivity extends CarActivity {
     @Override
     public void onStart() {
         super.onStart();
+        uiHandler.removeCallbacks(resumeVideoRunnable);
         if (webView != null) {
             webView.onResume();
             ensureLoaded();
@@ -153,19 +167,10 @@ public class CarTubeActivity extends CarActivity {
         if (barScroll != null) {
             barScroll.setVisibility(View.GONE);
         }
-        // 當 Chromium 底層因畫面不可見而暫停 <video> 時，延遲 400ms 嘗試拉回播放
+        // 保險補救：若仍有其他系統事件在切出畫面後暫停 <video>，延遲 400ms 嘗試拉回播放
         if (webView != null) {
-            uiHandler.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    if (webView != null) {
-                        webView.evaluateJavascript(
-                                "document.querySelectorAll('video').forEach(v => { if (v.paused) v.play(); });",
-                                null
-                        );
-                    }
-                }
-            }, 400L);
+            uiHandler.removeCallbacks(resumeVideoRunnable);
+            uiHandler.postDelayed(resumeVideoRunnable, 400L);
         }
         // 移除 webView.onPause()，避免車機切換倒車顯影（R 檔）時中斷背景音訊與影片播放
         super.onStop();
@@ -177,6 +182,7 @@ public class CarTubeActivity extends CarActivity {
         uiHandler.removeCallbacksAndMessages(null);
         exitFullscreen();
         if (webView != null) {
+            webView.setAllowHide(true);
             root.removeView(webView);
             webView.destroy();
             webView = null;
@@ -227,7 +233,7 @@ public class CarTubeActivity extends CarActivity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
 
-        webView = new WebView(this);
+        webView = new BackgroundWebView(this);
         WebConfig.apply(webView, desktopUa);
         webView.setWebViewClient(new GuardedWebViewClient(blockListener));
         webView.setWebChromeClient(new VideoChromeClient(chromeHost, blockListener));
@@ -627,9 +633,10 @@ public class CarTubeActivity extends CarActivity {
             return;
         }
         exitFullscreen();
+        webView.setAllowHide(true);
         root.removeView(webView);
         webView.destroy();
-        webView = new WebView(this);
+        webView = new BackgroundWebView(this);
         WebConfig.apply(webView, desktopUa);
         webView.setWebViewClient(new GuardedWebViewClient(blockListener));
         webView.setWebChromeClient(new VideoChromeClient(chromeHost, blockListener));
@@ -695,5 +702,63 @@ public class CarTubeActivity extends CarActivity {
         target.requestFocus();
         target.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
         target.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, keyCode));
+    }
+
+    // =====================================================================
+    // 背景保活 WebView（避免切主頁／地圖／環景時被 Chromium 判定隱藏而暫停）
+    // =====================================================================
+
+    private static final class BackgroundWebView extends WebView {
+        private boolean allowHide;
+
+        BackgroundWebView(Context context) {
+            super(context);
+        }
+
+        void setAllowHide(boolean allowHide) {
+            this.allowHide = allowHide;
+        }
+
+        @Override
+        public void dispatchWindowVisibilityChanged(int visibility) {
+            if (!allowHide && visibility != View.VISIBLE) {
+                Log.d(TAG, "ignore dispatchWindowVisibilityChanged: " + visibility);
+                super.dispatchWindowVisibilityChanged(View.VISIBLE);
+                return;
+            }
+            super.dispatchWindowVisibilityChanged(visibility);
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            if (!allowHide && visibility != View.VISIBLE) {
+                Log.d(TAG, "ignore onWindowVisibilityChanged: " + visibility);
+                super.onWindowVisibilityChanged(View.VISIBLE);
+                return;
+            }
+            super.onWindowVisibilityChanged(visibility);
+        }
+
+        @Override
+        protected void onVisibilityChanged(View changedView, int visibility) {
+            if (!allowHide && visibility != View.VISIBLE) {
+                Log.d(TAG, "ignore onVisibilityChanged: " + visibility);
+                super.onVisibilityChanged(changedView, View.VISIBLE);
+                return;
+            }
+            super.onVisibilityChanged(changedView, visibility);
+        }
+
+        @Override
+        public void onVisibilityAggregated(boolean isVisible) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                if (!allowHide && !isVisible) {
+                    Log.d(TAG, "ignore onVisibilityAggregated: false");
+                    super.onVisibilityAggregated(true);
+                    return;
+                }
+                super.onVisibilityAggregated(isVisible);
+            }
+        }
     }
 }
