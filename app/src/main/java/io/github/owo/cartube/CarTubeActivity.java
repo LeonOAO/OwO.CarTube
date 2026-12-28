@@ -98,18 +98,6 @@ public class CarTubeActivity extends CarActivity {
         }
     };
 
-    private final Runnable resumeVideoRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (webView != null) {
-                webView.evaluateJavascript(
-                        "document.querySelectorAll('video').forEach(v => { if (v.paused) v.play(); });",
-                        null
-                );
-            }
-        }
-    };
-
     // =====================================================================
     // 生命週期
     // =====================================================================
@@ -151,7 +139,6 @@ public class CarTubeActivity extends CarActivity {
     @Override
     public void onStart() {
         super.onStart();
-        uiHandler.removeCallbacks(resumeVideoRunnable);
         if (webView != null) {
             webView.onResume();
             ensureLoaded();
@@ -166,11 +153,6 @@ public class CarTubeActivity extends CarActivity {
         uiHandler.removeCallbacks(hideBar);
         if (barScroll != null) {
             barScroll.setVisibility(View.GONE);
-        }
-        // 保險補救：若仍有其他系統事件在切出畫面後暫停 <video>，延遲 400ms 嘗試拉回播放
-        if (webView != null) {
-            uiHandler.removeCallbacks(resumeVideoRunnable);
-            uiHandler.postDelayed(resumeVideoRunnable, 400L);
         }
         // 移除 webView.onPause()，避免車機切換倒車顯影（R 檔）時中斷背景音訊與影片播放
         super.onStop();
@@ -724,7 +706,6 @@ public class CarTubeActivity extends CarActivity {
         @Override
         public void dispatchWindowVisibilityChanged(int visibility) {
             if (!allowHide && visibility != View.VISIBLE) {
-                Log.d(TAG, "ignore dispatchWindowVisibilityChanged: " + visibility);
                 super.dispatchWindowVisibilityChanged(View.VISIBLE);
                 return;
             }
@@ -734,7 +715,6 @@ public class CarTubeActivity extends CarActivity {
         @Override
         protected void onWindowVisibilityChanged(int visibility) {
             if (!allowHide && visibility != View.VISIBLE) {
-                Log.d(TAG, "ignore onWindowVisibilityChanged: " + visibility);
                 super.onWindowVisibilityChanged(View.VISIBLE);
                 return;
             }
@@ -744,7 +724,6 @@ public class CarTubeActivity extends CarActivity {
         @Override
         protected void onVisibilityChanged(View changedView, int visibility) {
             if (!allowHide && visibility != View.VISIBLE) {
-                Log.d(TAG, "ignore onVisibilityChanged: " + visibility);
                 super.onVisibilityChanged(changedView, View.VISIBLE);
                 return;
             }
@@ -755,7 +734,6 @@ public class CarTubeActivity extends CarActivity {
         public void onVisibilityAggregated(boolean isVisible) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 if (!allowHide && !isVisible) {
-                    Log.d(TAG, "ignore onVisibilityAggregated: false");
                     super.onVisibilityAggregated(true);
                     return;
                 }
@@ -782,7 +760,6 @@ public class CarTubeActivity extends CarActivity {
         @Override
         public void dispatchWindowVisibilityChanged(int visibility) {
             if (keepVisible && visibility != View.VISIBLE) {
-                Log.d(TAG, "ignore fullscreenHost dispatchWindowVisibilityChanged: " + visibility);
                 super.dispatchWindowVisibilityChanged(View.VISIBLE);
                 return;
             }
@@ -792,7 +769,6 @@ public class CarTubeActivity extends CarActivity {
         @Override
         protected void onWindowVisibilityChanged(int visibility) {
             if (keepVisible && visibility != View.VISIBLE) {
-                Log.d(TAG, "ignore fullscreenHost onWindowVisibilityChanged: " + visibility);
                 super.onWindowVisibilityChanged(View.VISIBLE);
                 return;
             }
@@ -802,7 +778,6 @@ public class CarTubeActivity extends CarActivity {
         @Override
         protected void dispatchVisibilityChanged(View changedView, int visibility) {
             if (keepVisible && visibility != View.VISIBLE) {
-                Log.d(TAG, "ignore fullscreenHost dispatchVisibilityChanged: " + visibility);
                 super.dispatchVisibilityChanged(changedView, View.VISIBLE);
                 return;
             }
@@ -812,7 +787,6 @@ public class CarTubeActivity extends CarActivity {
         @Override
         protected void onVisibilityChanged(View changedView, int visibility) {
             if (keepVisible && visibility != View.VISIBLE) {
-                Log.d(TAG, "ignore fullscreenHost onVisibilityChanged: " + visibility);
                 super.onVisibilityChanged(changedView, View.VISIBLE);
                 return;
             }
@@ -823,7 +797,6 @@ public class CarTubeActivity extends CarActivity {
         public void onVisibilityAggregated(boolean isVisible) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 if (keepVisible && !isVisible) {
-                    Log.d(TAG, "ignore fullscreenHost onVisibilityAggregated: false");
                     super.onVisibilityAggregated(true);
                     return;
                 }
