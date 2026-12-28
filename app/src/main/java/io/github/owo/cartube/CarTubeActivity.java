@@ -1,9 +1,11 @@
 package io.github.owo.cartube;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -123,6 +125,13 @@ public class CarTubeActivity extends CarActivity {
         statusBar.hideAppHeader();
         statusBar.hideConnectivityLevel();
 
+        Intent serviceIntent = new Intent(this, KeepAliveMediaService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent);
+        } else {
+            startService(serviceIntent);
+        }
+
         ensureLoaded();
     }
 
@@ -140,9 +149,23 @@ public class CarTubeActivity extends CarActivity {
 
     @Override
     public void onStop() {
-        uiHandler.removeCallbacksAndMessages(null);
-        if (bar != null) {
-            if (barScroll != null) barScroll.setVisibility(View.GONE);
+        uiHandler.removeCallbacks(hideBar);
+        if (barScroll != null) {
+            barScroll.setVisibility(View.GONE);
+        }
+        // 當 Chromium 底層因畫面不可見而暫停 <video> 時，延遲 400ms 嘗試拉回播放
+        if (webView != null) {
+            uiHandler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (webView != null) {
+                        webView.evaluateJavascript(
+                                "document.querySelectorAll('video').forEach(v => { if (v.paused) v.play(); });",
+                                null
+                        );
+                    }
+                }
+            }, 400L);
         }
         // 移除 webView.onPause()，避免車機切換倒車顯影（R 檔）時中斷背景音訊與影片播放
         super.onStop();
@@ -150,6 +173,7 @@ public class CarTubeActivity extends CarActivity {
 
     @Override
     public void onDestroy() {
+        stopService(new Intent(this, KeepAliveMediaService.class));
         uiHandler.removeCallbacksAndMessages(null);
         exitFullscreen();
         if (webView != null) {

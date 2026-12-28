@@ -7,6 +7,8 @@ import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -46,6 +48,18 @@ public class PhoneActivity extends Activity {
     private static final String EMOJI_CUPCAKE = "\uD83E\uDDC1";    // 🧁
     private static final String EMOJI_COOKIE = "\uD83C\uDF6A";     // 🍪
     private static final String EMOJI_CHOCOLATE = "\uD83C\uDF6B";  // 🍫
+
+    private static final long REDIRECT_HOME_DELAY_MS = 10_000L;
+
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable redirectHomeRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isFinishing() && !isDestroyed() && webView != null && webView.getVisibility() == View.VISIBLE) {
+                loadInPhone(WebConfig.URL_WEB);
+            }
+        }
+    };
 
     private WebView webView;
     private FrameLayout webFrame;
@@ -189,6 +203,7 @@ public class PhoneActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        uiHandler.removeCallbacks(redirectHomeRunnable);
         if (webView != null) {
             ViewGroup parent = (ViewGroup) webView.getParent();
             if (parent != null) {
@@ -223,15 +238,17 @@ public class PhoneActivity extends Activity {
         view.setWebViewClient(new GuardedWebViewClient(new GuardedWebViewClient.Listener() {
             @Override
             public void onBlocked(UrlPolicy.Verdict verdict, String url) {
-                // 認證完跳轉若被白名單擋下，直接自動導回 YouTube 首頁（Cookie 已寫入，免手動重新整理）
+                final String reason = (verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN
+                        ? Texts.TOAST_SIGN_IN : Texts.TOAST_BLOCKED);
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         if (webView != null && webView.getVisibility() == View.VISIBLE) {
-                            toast("正在返回 YouTube 首頁…");
-                            loadInPhone(WebConfig.URL_WEB);
+                            uiHandler.removeCallbacks(redirectHomeRunnable);
+                            toast(reason + "\n將於 10 秒後自動返回 YouTube 首頁…");
+                            uiHandler.postDelayed(redirectHomeRunnable, REDIRECT_HOME_DELAY_MS);
                         } else {
-                            toast(verdict == UrlPolicy.Verdict.BLOCK_SIGN_IN ? Texts.TOAST_SIGN_IN : Texts.TOAST_BLOCKED);
+                            toast(reason);
                         }
                     }
                 });
@@ -273,6 +290,7 @@ public class PhoneActivity extends Activity {
     }
 
     private void loadInPhone(String url) {
+        uiHandler.removeCallbacks(redirectHomeRunnable);
         webFrame.setVisibility(View.VISIBLE);
         webView.setVisibility(View.VISIBLE);
         WebConfig.loadUrl(webView, url, desktopUa);
