@@ -410,16 +410,6 @@ public class CarTubeActivity extends CarActivity {
                 prefs.edit().putInt(KEY_VIDEO_SCALE_MODE, videoScaleMode).apply();
                 scaleButton.setText(scaleModeLabel(videoScaleMode));
                 applyVideoScaleMode();
-                String toastMsg = "畫面比例：" + scaleModeLabel(videoScaleMode);
-                if (WebConfig.isTvUserAgent(webView) && videoScaleMode != SCALE_ORIGINAL && webView != null) {
-                    toastMsg += String.format(
-                            java.util.Locale.US,
-                            " (%.2fx/%.2fx)",
-                            webView.getScaleX(),
-                            webView.getScaleY()
-                    );
-                }
-                showCarToast(toastMsg, Toast.LENGTH_SHORT);
                 scheduleBarHide();
             }
         });
@@ -471,7 +461,6 @@ public class CarTubeActivity extends CarActivity {
                     menuButton.setAlpha(0.0f);
                 }
                 uiHandler.removeCallbacks(hideBar);
-                showCarToast("已隱藏 ☰，再點原位置即可恢復", Toast.LENGTH_SHORT);
             }
         });
 
