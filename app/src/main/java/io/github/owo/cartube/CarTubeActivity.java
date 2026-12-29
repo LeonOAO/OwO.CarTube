@@ -46,23 +46,256 @@ public class CarTubeActivity extends CarActivity {
     private static final String KEY_MENU_X = "menu_btn_x";
     private static final String KEY_MENU_Y = "menu_btn_y";
     private static final String KEY_VIDEO_COVER = "video_cover_enabled";
+    private static final String KEY_VIDEO_SCALE_MODE = "video_scale_mode";
 
-    /** 保留原本 YouTube 電視模式去左右黑邊的滿版樣式，並加上 documentElement 備援。 */
-    private static final String JS_ENABLE_COVER =
+    private static final int SCALE_ORIGINAL = 0; // 原始尺寸
+    private static final int SCALE_STRETCH = 1;  // 畫面延展
+    private static final int SCALE_FILL = 2;     // 畫面填滿
+
+    /**
+     * 畫面比例控制腳本（0 = 原始尺寸、1 = 畫面延展、2 = 畫面填滿）。
+     * 全程使用行內樣式與 transform，避開 YouTube 電視版 CSP 封鎖 <style> 標籤，
+     * 並解除外層 16:9 容器裁切與持續監聽 SPA 換片重設。
+     */
+    private static final String JS_VIDEO_SCALE_TEMPLATE =
             "(() => {"
-            + "let s = document.getElementById('owo-cover-style');"
-            + "if (!s) {"
-            + "  s = document.createElement('style');"
-            + "  s.id = 'owo-cover-style';"
-            + "  const parent = document.head || document.documentElement;"
-            + "  if (parent) parent.appendChild(s);"
+            + "const mode = __MODE__;"
+            + "if (!window.__owoScaleCtrl) {"
+            + "const ctrl = {"
+            + "mode: 0,"
+            + "applying: false,"
+            + "rafId: 0,"
+            + "timerId: 0,"
+            + "docModified: false,"
+            + "saveProp(el, prop, key) {"
+            + "if (el.dataset[key] === undefined) {"
+            + "el.dataset[key] = JSON.stringify([ "
+            + "el.style.getPropertyValue(prop),"
+            + "el.style.getPropertyPriority(prop) "
+            + "]);"
             + "}"
-            + "s.textContent = 'video, .html5-video-player, .html5-video-container {"
-            + "width: 100vw !important; height: 100vh !important; left: 0 !important; top: 0 !important; object-fit: cover !important; }';"
+            + "},"
+            + "restoreProp(el, prop, key) {"
+            + "const raw = el.dataset[key];"
+            + "if (raw !== undefined) {"
+            + "try {"
+            + "const pair = JSON.parse(raw);"
+            + "if (pair[0]) el.style.setProperty(prop, pair[0], pair[1] || '');"
+            + "else el.style.removeProperty(prop);"
+            + "} catch (e) {"
+            + "el.style.removeProperty(prop);"
+            + "}"
+            + "delete el.dataset[key];"
+            + "}"
+            + "},"
+            + "restoreAll() {"
+            + "document.querySelectorAll('[data-owo-vid=\"1\"]').forEach(v => {"
+            + "this.restoreProp(v, 'object-fit', 'owoOrigFit');"
+            + "this.restoreProp(v, 'transform', 'owoOrigTransform');"
+            + "this.restoreProp(v, 'transform-origin', 'owoOrigOrigin');"
+            + "this.restoreProp(v, 'max-width', 'owoOrigMaxW');"
+            + "this.restoreProp(v, 'max-height', 'owoOrigMaxH');"
+            + "delete v.dataset.owoVid;"
+            + "delete v.dataset.owoAppliedTransform;"
+            + "});"
+            + "document.querySelectorAll('[data-owo-anc=\"1\"]').forEach(p => {"
+            + "this.restoreProp(p, 'overflow', 'owoOrigOverflow');"
+            + "this.restoreProp(p, 'overflow-x', 'owoOrigOverflowX');"
+            + "this.restoreProp(p, 'overflow-y', 'owoOrigOverflowY');"
+            + "this.restoreProp(p, 'clip-path', 'owoOrigClip');"
+            + "this.restoreProp(p, 'contain', 'owoOrigContain');"
+            + "delete p.dataset.owoAnc;"
+            + "});"
+            + "if (this.docModified && document.documentElement) {"
+            + "this.restoreProp(document.documentElement, 'overflow', 'owoOrigDocOverflow');"
+            + "this.docModified = false;"
+            + "}"
+            + "},"
+            + "unlockAncestors(v) {"
+            + "let p = v.parentElement;"
+            + "while (p && p !== document.documentElement) {"
+            + "const cs = getComputedStyle(p);"
+            + "const needsUnlock = "
+            + "cs.overflow !== 'visible' || "
+            + "cs.overflowX !== 'visible' || "
+            + "cs.overflowY !== 'visible' || "
+            + "(cs.clipPath && cs.clipPath !== 'none') || "
+            + "(cs.contain && cs.contain !== 'none');"
+            + "if (needsUnlock || p.dataset.owoAnc === '1') {"
+            + "p.dataset.owoAnc = '1';"
+            + "this.saveProp(p, 'overflow', 'owoOrigOverflow');"
+            + "this.saveProp(p, 'overflow-x', 'owoOrigOverflowX');"
+            + "this.saveProp(p, 'overflow-y', 'owoOrigOverflowY');"
+            + "this.saveProp(p, 'clip-path', 'owoOrigClip');"
+            + "this.saveProp(p, 'contain', 'owoOrigContain');"
+            + "p.style.setProperty('overflow', 'visible', 'important');"
+            + "p.style.setProperty('overflow-x', 'visible', 'important');"
+            + "p.style.setProperty('overflow-y', 'visible', 'important');"
+            + "p.style.setProperty('clip-path', 'none', 'important');"
+            + "p.style.setProperty('contain', 'none', 'important');"
+            + "}"
+            + "p = p.parentElement;"
+            + "}"
+            + "if (document.documentElement) {"
+            + "const d = document.documentElement;"
+            + "this.saveProp(d, 'overflow', 'owoOrigDocOverflow');"
+            + "d.style.setProperty('overflow', 'hidden', 'important');"
+            + "this.docModified = true;"
+            + "}"
+            + "},"
+            + "apply() {"
+            + "if (this.applying) return;"
+            + "this.applying = true;"
+            + "try {"
+            + "if (this.mode === 0) {"
+            + "this.restoreAll();"
+            + "return;"
+            + "}"
+            + "const vw = window.innerWidth;"
+            + "const vh = window.innerHeight;"
+            + "if (!vw || !vh) return;"
+            + "const isTv = location.pathname.startsWith('/tv');"
+            + "const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);"
+            + "const videos = Array.from(document.querySelectorAll('video'));"
+            + "let v = null;"
+            + "let bestArea = 0;"
+            + "for (const cand of videos) {"
+            + "const cr = cand.getBoundingClientRect();"
+            + "if (cr.width < 100 || cr.height < 100) continue;"
+            + "const area = cr.width * cr.height;"
+            + "if (area > bestArea) {"
+            + "bestArea = area;"
+            + "v = cand;"
+            + "}"
+            + "}"
+            + "if (!v) {"
+            + "this.restoreAll();"
+            + "return;"
+            + "}"
+            + "const videoAR = (v.videoWidth > 0 && v.videoHeight > 0) ? (v.videoWidth / v.videoHeight) : (16 / 9);"
+            + "const viewportAR = vw / vh;"
+            + "let tw = vw;"
+            + "let th = vh;"
+            + "if (this.mode === 2) {"
+            + "if (viewportAR > videoAR) {"
+            + "tw = vw;"
+            + "th = vw / videoAR;"
+            + "} else {"
+            + "th = vh;"
+            + "tw = vh * videoAR;"
+            + "}"
+            + "}"
+            + "const tl = (vw - tw) / 2;"
+            + "const tt = (vh - th) / 2;"
+            + "if (v.dataset.owoVid === '1' && v.style.getPropertyValue('object-fit') === 'fill') {"
+            + "const cur = v.getBoundingClientRect();"
+            + "if (Math.abs(cur.left - tl) <= 2 && Math.abs(cur.top - tt) <= 2 && "
+            + "Math.abs(cur.width - tw) <= 3 && Math.abs(cur.height - th) <= 3) {"
+            + "this.unlockAncestors(v);"
+            + "return;"
+            + "}"
+            + "}"
+            + "if (v.dataset.owoVid === '1') {"
+            + "const curT = v.style.getPropertyValue('transform');"
+            + "if (curT !== (v.dataset.owoAppliedTransform || '')) {"
+            + "v.dataset.owoOrigTransform = JSON.stringify([curT, v.style.getPropertyPriority('transform')]);"
+            + "}"
+            + "this.restoreProp(v, 'transform', 'owoOrigTransform');"
+            + "this.restoreProp(v, 'transform-origin', 'owoOrigOrigin');"
+            + "this.restoreProp(v, 'max-width', 'owoOrigMaxW');"
+            + "this.restoreProp(v, 'max-height', 'owoOrigMaxH');"
+            + "}"
+            + "const r = v.getBoundingClientRect();"
+            + "const qualifies = isTv "
+            + "? (r.width >= vw * 0.5 || r.height >= vh * 0.5) "
+            + ": (isFs || (r.width >= vw * 0.85 && r.height >= vh * 0.85));"
+            + "if (!qualifies || r.width < 100 || r.height < 100) {"
+            + "this.restoreAll();"
+            + "return;"
+            + "}"
+            + "v.dataset.owoVid = '1';"
+            + "this.saveProp(v, 'object-fit', 'owoOrigFit');"
+            + "this.saveProp(v, 'transform', 'owoOrigTransform');"
+            + "this.saveProp(v, 'transform-origin', 'owoOrigOrigin');"
+            + "this.saveProp(v, 'max-width', 'owoOrigMaxW');"
+            + "this.saveProp(v, 'max-height', 'owoOrigMaxH');"
+            + "let origT = '';"
+            + "try {"
+            + "origT = (JSON.parse(v.dataset.owoOrigTransform || '[\"\",\"\"]')[0] || '').trim();"
+            + "} catch (e) {}"
+            + "if (origT === 'none') origT = '';"
+            + "this.unlockAncestors(v);"
+            + "const sx = tw / r.width;"
+            + "const sy = th / r.height;"
+            + "let ax = v.offsetWidth > 0 ? (r.width / v.offsetWidth) : 1;"
+            + "let ay = v.offsetHeight > 0 ? (r.height / v.offsetHeight) : 1;"
+            + "if (!isFinite(ax) || ax <= 0.05) ax = 1;"
+            + "if (!isFinite(ay) || ay <= 0.05) ay = 1;"
+            + "let tx = (vw / 2 - (r.left + r.width / 2)) / ax;"
+            + "let ty = (vh / 2 - (r.top + r.height / 2)) / ay;"
+            + "const buildT = (x, y) => {"
+            + "const pref = 'translate(' + x.toFixed(2) + 'px, ' + y.toFixed(2) + 'px) scale(' + sx.toFixed(4) + ', ' + sy.toFixed(4) + ')';"
+            + "return origT ? (pref + ' ' + origT) : pref;"
+            + "};"
+            + "v.style.setProperty('object-fit', 'fill', 'important');"
+            + "v.style.setProperty('transform-origin', 'center center', 'important');"
+            + "v.style.setProperty('max-width', 'none', 'important');"
+            + "v.style.setProperty('max-height', 'none', 'important');"
+            + "v.style.setProperty('transform', buildT(tx, ty), 'important');"
+            + "const r2 = v.getBoundingClientRect();"
+            + "const errX = vw / 2 - (r2.left + r2.width / 2);"
+            + "const errY = vh / 2 - (r2.top + r2.height / 2);"
+            + "if (Math.abs(errX) > 2 || Math.abs(errY) > 2) {"
+            + "tx += errX / ax;"
+            + "ty += errY / ay;"
+            + "v.style.setProperty('transform', buildT(tx, ty), 'important');"
+            + "}"
+            + "v.dataset.owoAppliedTransform = v.style.getPropertyValue('transform');"
+            + "} catch (e) {"
+            + "} finally {"
+            + "this.applying = false;"
+            + "}"
+            + "},"
+            + "schedule() {"
+            + "if (this.applying || this.rafId) return;"
+            + "this.rafId = requestAnimationFrame(() => {"
+            + "this.rafId = 0;"
+            + "this.apply();"
+            + "});"
+            + "},"
+            + "setMode(m) {"
+            + "this.mode = m;"
+            + "if (this.timerId) {"
+            + "clearInterval(this.timerId);"
+            + "this.timerId = 0;"
+            + "}"
+            + "this.apply();"
+            + "if (m !== 0) {"
+            + "this.timerId = setInterval(() => this.apply(), 1000);"
+            + "}"
+            + "}"
+            + "};"
+            + "const obs = new MutationObserver(() => {"
+            + "if (ctrl.mode !== 0) ctrl.schedule();"
+            + "});"
+            + "if (document.documentElement) {"
+            + "obs.observe(document.documentElement, {"
+            + "subtree: true,"
+            + "childList: true,"
+            + "attributes: true,"
+            + "attributeFilter: ['style', 'class'] "
+            + "});"
+            + "}"
+            + "const onEvt = () => { if (ctrl.mode !== 0) ctrl.schedule(); };"
+            + "window.addEventListener('resize', onEvt);"
+            + "document.addEventListener('loadedmetadata', onEvt, true);"
+            + "document.addEventListener('playing', onEvt, true);"
+            + "document.addEventListener('fullscreenchange', onEvt, true);"
+            + "document.addEventListener('webkitfullscreenchange', onEvt, true);"
+            + "window.__owoScaleCtrl = ctrl;"
+            + "}"
+            + "window.__owoScaleCtrl.setMode(mode);"
             + "})();";
-
-    private static final String JS_DISABLE_COVER =
-            "(() => { const el = document.getElementById('owo-cover-style'); if (el) el.remove(); })();";
 
     /** 防止倒車或畫面被遮蔽時，YouTube 網頁因偵測到 document.hidden 而自動暫停播放。 */
     private static final String JS_KEEP_ALIVE_VISIBLE =
@@ -87,14 +320,14 @@ public class CarTubeActivity extends CarActivity {
     private ScrollView barScroll;
     private LinearLayout bar;
     private Button uaButton;
-    private Button coverButton;
+    private Button scaleButton;
 
     // ---- 狀態 ----
     private Handler uiHandler;
     private SharedPreferences prefs;
     private boolean pageRequested;
     private boolean desktopUa;
-    private boolean videoCover;
+    private int videoScaleMode;
     private boolean menuHidden;
     private boolean savedMenuApplied;
     private String lastLoadedUrl = WebConfig.URL_WEB;
@@ -120,7 +353,15 @@ public class CarTubeActivity extends CarActivity {
         uiHandler = new Handler(Looper.getMainLooper());
         prefs = getSharedPreferences(WebConfig.PREFS, MODE_PRIVATE);
         desktopUa = prefs.getBoolean(WebConfig.KEY_DESKTOP_UA, false);
-        videoCover = prefs.getBoolean(KEY_VIDEO_COVER, false);
+        if (prefs.contains(KEY_VIDEO_SCALE_MODE)) {
+            videoScaleMode = prefs.getInt(KEY_VIDEO_SCALE_MODE, SCALE_ORIGINAL);
+            if (videoScaleMode < SCALE_ORIGINAL || videoScaleMode > SCALE_FILL) {
+                videoScaleMode = SCALE_ORIGINAL;
+            }
+        } else {
+            // 相容舊版布林設定：舊版曾開啟滿版則預設對應到「畫面填滿」
+            videoScaleMode = prefs.getBoolean(KEY_VIDEO_COVER, false) ? SCALE_FILL : SCALE_ORIGINAL;
+        }
 
         buildUi();
         setContentView(root);
@@ -157,7 +398,7 @@ public class CarTubeActivity extends CarActivity {
         if (webView != null) {
             webView.onResume();
             ensureLoaded();
-            applyVideoCoverState();
+            applyVideoScaleMode();
             applyKeepAliveScript();
             webView.requestFocus();
         }
@@ -270,7 +511,7 @@ public class CarTubeActivity extends CarActivity {
         return view;
     }
 
-    /** 監聽視窗尺寸變化（例如 Coolwalk 分割視窗縮放），確保 ☰ 與選單不會跑到畫面外。 */
+    /** 監聽視窗尺寸變化（例如 Coolwalk 分割視窗縮放），確保 ☰ 與選單不會跑到畫面外，並重算影片比例。 */
     private void setupRootLayoutClamp() {
         root.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
@@ -299,6 +540,9 @@ public class CarTubeActivity extends CarActivity {
                 } else if (width != oldWidth || height != oldHeight) {
                     menuButton.setX(clampX(menuButton.getX()));
                     menuButton.setY(clampY(menuButton.getY()));
+                    if (videoScaleMode != SCALE_ORIGINAL) {
+                        applyVideoScaleMode();
+                    }
                 }
 
                 if (barScroll != null && barScroll.getVisibility() == View.VISIBLE) {
@@ -332,17 +576,14 @@ public class CarTubeActivity extends CarActivity {
                 load(WebConfig.URL_TV);
             }
         });
-        coverButton = addBarButton(videoCover ? "影片：滿版" : "影片：原比例", new View.OnClickListener() {
+        scaleButton = addBarButton(scaleModeLabel(videoScaleMode), new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                videoCover = !videoCover;
-                prefs.edit().putBoolean(KEY_VIDEO_COVER, videoCover).apply();
-                coverButton.setText(videoCover ? "影片：滿版" : "影片：原比例");
-                applyVideoCoverState();
-                showCarToast(
-                        videoCover ? "已開啟影片滿版（object-fit: cover）" : "已恢復影片原比例",
-                        Toast.LENGTH_SHORT
-                );
+                videoScaleMode = (videoScaleMode + 1) % 3;
+                prefs.edit().putInt(KEY_VIDEO_SCALE_MODE, videoScaleMode).apply();
+                scaleButton.setText(scaleModeLabel(videoScaleMode));
+                applyVideoScaleMode();
+                showCarToast("畫面比例：" + scaleModeLabel(videoScaleMode), Toast.LENGTH_SHORT);
                 scheduleBarHide();
             }
         });
@@ -356,9 +597,7 @@ public class CarTubeActivity extends CarActivity {
                     @Override
                     public void run() {
                         applyKeepAliveScript();
-                        if (videoCover) {
-                            applyVideoCoverState();
-                        }
+                        applyVideoScaleMode();
                     }
                 }, 1200L);
                 scheduleBarHide();
@@ -408,12 +647,24 @@ public class CarTubeActivity extends CarActivity {
         root.addView(barScroll, barParams);
     }
 
-    /** 注入或移除影片滿版 CSS（object-fit: cover），吃掉左右黑邊。 */
-    private void applyVideoCoverState() {
+    private static String scaleModeLabel(int mode) {
+        switch (mode) {
+            case SCALE_STRETCH:
+                return "畫面延展";
+            case SCALE_FILL:
+                return "畫面填滿";
+            case SCALE_ORIGINAL:
+            default:
+                return "原始尺寸";
+        }
+    }
+
+    /** 套用三段畫面比例模式：原始尺寸（0）／畫面延展（1）／畫面填滿（2）。 */
+    private void applyVideoScaleMode() {
         if (webView == null) {
             return;
         }
-        String js = videoCover ? JS_ENABLE_COVER : JS_DISABLE_COVER;
+        String js = JS_VIDEO_SCALE_TEMPLATE.replace("__MODE__", String.valueOf(videoScaleMode));
         webView.evaluateJavascript(js, null);
     }
 
@@ -649,9 +900,7 @@ public class CarTubeActivity extends CarActivity {
             @Override
             public void run() {
                 applyKeepAliveScript();
-                if (videoCover) {
-                    applyVideoCoverState();
-                }
+                applyVideoScaleMode();
             }
         }, 1500L);
         scheduleBarHide();
@@ -701,9 +950,7 @@ public class CarTubeActivity extends CarActivity {
                         lastLoadedUrl = url;
                     }
                     applyKeepAliveScript();
-                    if (videoCover) {
-                        applyVideoCoverState();
-                    }
+                    applyVideoScaleMode();
                 }
             });
         }
@@ -718,12 +965,19 @@ public class CarTubeActivity extends CarActivity {
             fullscreenHost.setKeepVisible(true);
             fullscreenHost.addView(view, new FrameLayout.LayoutParams(MATCH, MATCH));
             fullscreenHost.setVisibility(View.VISIBLE);
-            applyVideoCoverState();
+            applyVideoScaleMode();
+            uiHandler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    applyVideoScaleMode();
+                }
+            }, 300L);
         }
 
         @Override
         public void onExitFullscreen() {
             exitFullscreen();
+            applyVideoScaleMode();
         }
     };
 
